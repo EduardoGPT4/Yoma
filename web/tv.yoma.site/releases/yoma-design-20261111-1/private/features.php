@@ -94,6 +94,98 @@ function feature_decorate(PDO $db, array &$anime): void
       : (int) $a['watched'];
   }
 }
+/**
+ * «Continúa donde lo dejaste»: por cada anime manda el último episodio que se
+ * reprodujo en su modo actual (primera vez o revisionado). Si ese episodio ya
+ * cuenta como visto (llegó al 80 % de la posición, está marcado en la web o lo
+ * cubre el progreso de MAL), se ofrece el siguiente sin ver; si no queda
+ * ninguno, el anime no sale. Después van los animes en «Viendo» que no se han
+ * reproducido, con su primer episodio sin ver.
+ */
+function home_continue(PDO $db, int $user): array
+{
+  if ($user < 1) {
+    return [];
+  }
+  $follow = sql(
+    $db,
+    "SELECT a.slug,a.title,a.cover,e.id AS episode_id,e.number FROM sa1_follow f JOIN sa1_anime a ON a.slug=f.slug JOIN sa1_episodes e ON e.id=(SELECT ne.id FROM sa1_episodes ne WHERE ne.slug=a.slug AND ne.number_value>COALESCE((SELECT l.watched FROM sa1_mal_links k JOIN sa1_mal_list l ON l.mal_id=k.mal_id AND l.user_id=k.user_id WHERE k.user_id=? AND k.slug=a.slug),0) AND NOT EXISTS(SELECT 1 FROM sa1_watched w WHERE w.episode_id=ne.id AND w.user_id=?) ORDER BY ne.number_value LIMIT 1) WHERE f.user_id=? AND f.status='watching' ORDER BY a.title LIMIT 12",
+    [$user, $user, $user],
+  )->fetchAll();
+  $recent = sql(
+    $db,
+    "SELECT a.slug,a.title,a.cover,e.id AS episode_id,e.number,e.number_value,p.mode,p.position,p.duration,p.updated_at,m.revision FROM sa1_playback p JOIN sa1_episodes e ON e.id=p.episode_id JOIN sa1_anime a ON a.slug=e.slug LEFT JOIN sa1_watch_modes m ON m.user_id=p.user_id AND m.slug=e.slug WHERE p.user_id=? AND p.mode=COALESCE(m.mode,'first') AND p.position>5 AND p.duration>0 ORDER BY p.updated_at DESC LIMIT 100",
+    [$user],
+  )->fetchAll();
+  $done = []; // Animes cuyo último episodio ya se vio y no tienen siguiente.
+  $unique = [];
+  foreach ($recent as $row) {
+    $slug = $row['slug'];
+    if (isset($unique[$slug]) || isset($done[$slug])) {
+      continue;
+    }
+    if (count($unique) >= 12) {
+      break;
+    }
+    // Visto en el modo actual: en revisionado cuenta solo esta vuelta; si no,
+    // la marca de la web o el progreso de MAL.
+    if ($row['mode'] === 'rewatch') {
+      $seen = 'EXISTS(SELECT 1 FROM sa1_rewatched r WHERE r.user_id=? AND r.episode_id=ne.id AND r.run_id=?)';
+      $args = [$user, (string) $row['revision']];
+    } else {
+      $mal = (int) (sql(
+        $db,
+        'SELECT l.watched FROM sa1_mal_links k JOIN sa1_mal_list l ON l.mal_id=k.mal_id AND l.user_id=k.user_id WHERE k.user_id=? AND k.slug=?',
+        [$user, $slug],
+      )->fetchColumn() ?: 0);
+      $seen = '(' . ($mal > 0 ? "ne.number_value<=$mal OR " : '') .
+        'EXISTS(SELECT 1 FROM sa1_watched w WHERE w.user_id=? AND w.episode_id=ne.id))';
+      $args = [$user];
+    }
+    $position = (float) $row['position'];
+    $duration = (float) $row['duration'];
+    $complete = $position >= $duration * 0.8 || $position >= $duration - 10 ||
+      (bool) sql($db, "SELECT 1 FROM sa1_episodes ne WHERE ne.id=? AND $seen", [$row['episode_id'], ...$args])->fetchColumn();
+    $entry = [
+      'slug' => $slug,
+      'title' => $row['title'],
+      'cover' => $row['cover'],
+      'episode_id' => (int) $row['episode_id'],
+      'number' => $row['number'],
+    ];
+    if (!$complete) {
+      $unique[$slug] = $entry + ['position' => $position, 'duration' => $duration, 'updated_at' => (int) $row['updated_at']];
+      continue;
+    }
+    $next = sql(
+      $db,
+      "SELECT ne.id,ne.number FROM sa1_episodes ne WHERE ne.slug=? AND ne.number_value>? AND NOT $seen ORDER BY ne.number_value LIMIT 1",
+      [$slug, $row['number_value'], ...$args],
+    )->fetch();
+    if (!$next) {
+      $done[$slug] = true;
+      continue;
+    }
+    $entry = ['episode_id' => (int) $next['id'], 'number' => $next['number']] + $entry;
+    // Si el siguiente se empezó antes, sigue desde donde quedó.
+    $saved = sql(
+      $db,
+      'SELECT position,duration FROM sa1_playback WHERE user_id=? AND episode_id=? AND mode=?',
+      [$user, $next['id'], $row['mode']],
+    )->fetch();
+    if ($saved && (float) $saved['duration'] > 0 && (float) $saved['position'] > 5 &&
+      (float) $saved['position'] < (float) $saved['duration'] * 0.8) {
+      $entry += ['position' => (float) $saved['position'], 'duration' => (float) $saved['duration']];
+    }
+    $unique[$slug] = $entry + ['updated_at' => (int) $row['updated_at']];
+  }
+  foreach ($follow as $row) {
+    if (!isset($unique[$row['slug']]) && !isset($done[$row['slug']])) {
+      $unique[$row['slug']] = ['episode_id' => (int) $row['episode_id']] + $row;
+    }
+  }
+  return array_slice(array_values($unique), 0, 12);
+}
 function home_data(PDO $db): array
 {
   $mal = uid()
@@ -112,22 +204,7 @@ function home_data(PDO $db): array
   }
   $watching = uid() ? mal_library_rows($db, 'watching', 12) : [];
   $planned = uid() ? mal_library_rows($db, 'plan_to_watch', 12) : [];
-  $continue = uid()
-    ? sql(
-      $db,
-      "SELECT a.slug,a.title,a.cover,e.id AS episode_id,e.number FROM sa1_follow f JOIN sa1_anime a ON a.slug=f.slug JOIN sa1_episodes e ON e.id=(SELECT ne.id FROM sa1_episodes ne WHERE ne.slug=a.slug AND ne.number_value>COALESCE((SELECT l.watched FROM sa1_mal_links k JOIN sa1_mal_list l ON l.mal_id=k.mal_id AND l.user_id=k.user_id WHERE k.user_id=? AND k.slug=a.slug),0) AND NOT EXISTS(SELECT 1 FROM sa1_watched w WHERE w.episode_id=ne.id AND w.user_id=?) ORDER BY ne.number_value LIMIT 1) WHERE f.user_id=? AND f.status='watching' ORDER BY a.title LIMIT 12",
-      [uid(), uid(), uid()],
-    )->fetchAll()
-    : [];
-  if(uid()) {
-    $recent=sql($db,"SELECT a.slug,a.title,a.cover,e.id AS episode_id,e.number,p.position,p.duration,p.updated_at FROM sa1_playback p JOIN sa1_episodes e ON e.id=p.episode_id JOIN sa1_anime a ON a.slug=e.slug WHERE p.user_id=? AND p.position>5 AND p.duration>0 AND p.position<p.duration-10 ORDER BY p.updated_at DESC LIMIT 100",[uid()])->fetchAll();
-    $unique=[];foreach(array_merge($recent,$continue) as $row)if(!isset($unique[$row['slug']]))$unique[$row['slug']]=$row;
-    $continue=array_slice(array_values($unique),0,12);
-  }
-  foreach ($continue as &$entry) {
-    $entry['episode_id'] = (int) $entry['episode_id'];
-  }
-  unset($entry);
+  $continue = home_continue($db, uid());
   $notice = uid()
     ? (int) sql(
       $db,

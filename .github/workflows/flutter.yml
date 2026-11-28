@@ -34,6 +34,7 @@ jobs:
       - run: python3 test/backend/test_yoma_session.py
       - run: python3 test/backend/test_yoma_sync.py
       - run: python3 test/backend/test_yoma_sync_web.py
+      - run: python3 test/backend/test_web_continue.py
       - run: python3 test/backend/test_api_site.py
       - run: python3 test/backend/test_web_mal_login.py
       - run: python3 test/backend/test_catalog_maintenance.py
