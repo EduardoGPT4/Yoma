@@ -94,7 +94,7 @@ async function api(
   action,
   data = {},
   get = false,
-  { assignDetail = true, signal, timeout = 90000 } = {}
+  { assignDetail = true, signal, timeout = 90000, key: requestKey = '' } = {}
 ) {
   const transportEpoch = typeof SeasonTransport === 'undefined' ? 0 : SeasonTransport.epoch;
   const avatarTicket=typeof YomaAvatar==='undefined'?null:YomaAvatar.ticket();
@@ -120,7 +120,7 @@ async function api(
         },
     body: get ? undefined : JSON.stringify({ action, ...data }),
   };
-  const {response,result} = await SeasonTransport.request(url,requestOptions,{signal,timeout,key: get && ['catalog','mal_cached'].includes(action) ? action : identityAction ? 'identity' : ''});
+  const {response,result} = await SeasonTransport.request(url,requestOptions,{signal,timeout,key: requestKey || (get && ['catalog','mal_cached'].includes(action) ? action : identityAction ? 'identity' : '')});
   if (transportEpoch !== SeasonTransport.epoch || requestUser !== (state?.user?.id || 0)) {
     const error = new Error('La cuenta cambió durante la solicitud.'); error.cancelled = true; throw error;
   }

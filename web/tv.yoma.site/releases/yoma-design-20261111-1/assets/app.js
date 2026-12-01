@@ -171,6 +171,7 @@ function schedule() {
       a.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())
   );
   if(typeof yomaNative==='function'&&yomaNative())return yomaScheduleView();
+  const today = scheduleToday();
   return (
     title(
       'DEL LUNES AL DOMINGO',
@@ -180,8 +181,46 @@ function schedule() {
         ? button('sync', 'Actualizar horario', 'refresh')
         : ''
     ) +
-    `<div class="filter-bar"><div class="day-tabs" role="group" aria-label="Filtrar día">${[0, 1, 2, 3, 4, 5, 6, 7].map((d) => `<button class="day-tab ${day === d ? 'active' : ''}" data-day="${d}" aria-pressed="${day === d}">${d ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d - 1] : 'Todos'}</button>`).join('')}</div>${searchBox()}</div><div class="section-heading"><p>${rows.length} ${rows.length === 1 ? 'anime' : 'animes'} · Actualizado ${e(dateText(state.updated_at))}</p><div class="toolbar"><a class="button small ghost" href="calendar.php">Exportar calendario (.ics)</a>${button('calendar_open','Mi calendario','calendar','','small ghost')}${button('queue_day', 'Preparar últimos', 'download', `data-day="${day}"`, 'small ghost')}</div></div>${cards(rows)}`
+    `<div class="filter-bar"><div class="day-tabs" role="group" aria-label="Filtrar día">${[0, 1, 2, 3, 4, 5, 6, 7].map((d) => `<button class="day-tab ${day === d ? 'active' : ''} ${d && d === today ? 'is-today' : ''}" data-day="${d}" aria-pressed="${day === d}">${d ? ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d - 1] : 'Semana'}</button>`).join('')}</div>${searchBox()}</div><div class="section-heading"><p>${rows.length} ${rows.length === 1 ? 'anime' : 'animes'} · Actualizado ${e(dateText(state.updated_at))}</p><div class="toolbar"><a class="button small ghost" href="calendar.php">Exportar calendario (.ics)</a>${button('calendar_open','Mi calendario','calendar','','small ghost')}${button('queue_day', 'Preparar últimos', 'download', `data-day="${day}"`, 'small ghost')}</div></div>${day ? cards(rows) : scheduleBoard(rows, today)}`
   );
+}
+// Día de hoy (1 = lunes) en la zona del horario.
+function scheduleToday() {
+  const name = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/Mexico_City' }).format(new Date());
+  return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(name) + 1;
+}
+function scheduleMinutes(a) {
+  if (!a.next_airing) return 24 * 60;
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Mexico_City' })
+    .format(new Date(a.next_airing * 1000)).split(':').map(Number);
+  return h * 60 + m;
+}
+// Parrilla semanal: una columna por día con fichas compactas, en vez de una
+// cuadrícula de pósters con toda la temporada.
+function scheduleBoard(rows, today) {
+  if (!rows.length) return empty('Sin animes aquí todavía', 'Prueba otro día o cambia tu búsqueda.');
+  const columns = DAYS.map((name, i) => {
+    const d = i + 1,
+      items = rows.filter((a) => a.weekday === d).sort((x, y) => scheduleMinutes(x) - scheduleMinutes(y) || x.title.localeCompare(y.title));
+    const list = items.length
+      ? items.map((a) => {
+          const minutes = scheduleMinutes(a),
+            time = minutes < 24 * 60 ? `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}` : '';
+          return `<button type="button" class="week-item ${a.status !== 'none' ? 'is-following' : ''}" data-open="${e(a.slug)}" data-ui-key="week-${e(a.slug)}" title="${e(a.title)}"><img src="${e(a.cover)}" alt="" loading="lazy" decoding="async"><span class="week-item-body"><strong>${e(a.title)}</strong><span>${a.latest ? `EP ${e(a.latest)}` : e(a.category)}${time ? ` · <time title="Hora estimada">${time}</time>` : ''}</span></span>${a.status !== 'none' ? `<span class="week-item-mark" aria-label="En tu biblioteca">${icon('check')}</span>` : ''}</button>`;
+        }).join('')
+      : '<p class="week-empty">Sin estrenos</p>';
+    return `<section class="week-day ${d === today ? 'is-today' : ''}" data-week-day="${d}" aria-label="${name}: ${items.length} ${items.length === 1 ? 'anime' : 'animes'}"><header><button type="button" class="week-day-name" data-day="${d}" title="Ver solo ${name.toLocaleLowerCase()}">${name}</button>${d === today ? '<span class="week-today">Hoy</span>' : ''}<span class="week-day-count">${items.length}</span></header><div class="week-day-list">${list}</div></section>`;
+  });
+  return `<div class="week-board" data-ui-key="week-board">${columns.join('')}</div>`;
+}
+// En pantallas estrechas la parrilla se desliza; empieza en el día de hoy.
+const scheduleBoardsPositioned = new WeakSet();
+function scheduleScrollToToday() {
+  const board = document.querySelector('.week-board');
+  if (!board || scheduleBoardsPositioned.has(board)) return;
+  scheduleBoardsPositioned.add(board);
+  const col = board.querySelector('.week-day.is-today');
+  if (col && board.scrollWidth > board.clientWidth) board.scrollLeft += col.getBoundingClientRect().left - board.getBoundingClientRect().left;
 }
 function queue() {
   return downloadQueueView();
@@ -222,8 +261,8 @@ function select(name, label, options, help = '') {
 function input(name, label, type, help = '', attrs = '') {
   return `<div class="field"><label for="setting-${name}">${e(label)}</label><input class="form-input" id="setting-${name}" name="${name}" type="${type}" value="${e(state.settings[name])}" ${attrs}>${help ? `<small>${e(help)}</small>` : ''}</div>`;
 }
-function settings() {
-  const intro = title(
+function settings(withIntro = true) {
+  const intro = !withIntro ? '' : title(
     'A TU MANERA',
     'Configura tus descargas.',
     'Guardar sincroniza las preferencias con la app conectada. Si está cerrada, las recibe al volver a conectar.'
@@ -252,6 +291,8 @@ function render() {
   $('#account').innerHTML =
     `${typeof YomaAvatar==='undefined'?`<span class="avatar">${e((state.user?.name || 'S').slice(0, 1).toUpperCase())}</span>`:YomaAvatar.html(state.user?.name)}<span>${e(state.user?.name || 'Mi cuenta')}</span>`;
   $('#queue-badge').textContent = state.queue_totals?.queued ?? activeJobs().length;
+  document.querySelectorAll('[data-queue-count]').forEach((n) => (n.textContent = $('#queue-badge').textContent));
+  document.documentElement.dataset.view = view;
   document
     .querySelectorAll('[data-view]')
     .forEach((b) =>
@@ -278,7 +319,7 @@ function render() {
     collections: collectionsView,
     sync: syncInboxView,
   };
-  const content = renderers[view]() + (view === 'settings' && typeof themeControls === 'function' ? themeControls() + personalOptionsPanel() + adminPanel() + systemHealthPanel() : '');
+  const content = view === 'settings' ? settingsPage() : renderers[view]();
   // The player owns its iframe and controls. Background refreshes must not remount it.
   if (!(view==='watch' && playerView && document.querySelector('[data-watch-page]')?.dataset.episode===String(playerView.episode.id)))
     SeasonUI.renderInto($('#main'), content, `${state.user?.id || 0}:${view}`);
@@ -286,8 +327,42 @@ function render() {
   updateBridgeUI();
   if (typeof updateFeatureHeader === 'function') updateFeatureHeader();
   document.title = view==='watch'&&playerView?`Capítulo ${playerView.episode.number} · ${playerView.episode.title} · YomaTV`:`${TITLES[view]} · YomaTV`;
+  if (view === 'schedule') scheduleScrollToToday();
   scheduleResults();
 }
+// Preferencias por pestañas: un grupo a la vista en lugar de seis paneles
+// apilados. Las pestañas ocultas siguen en el DOM y conservan lo escrito.
+let settingsTab = 'downloads';
+function settingsPage() {
+  if (typeof themeControls !== 'function') return settings();
+  const panes = [
+    ['downloads', 'Descargas', settings(false)],
+    ['appearance', 'Apariencia', themeControls()],
+    ['device', 'Este equipo', personalOptionsPanel()],
+    ['system', state.user?.is_admin ? 'Sitio y respaldo' : 'Respaldo', adminPanel() + systemHealthPanel()],
+  ].filter(([, , html]) => html && html.trim());
+  if (!panes.some(([k]) => k === settingsTab)) settingsTab = 'downloads';
+  return (
+    title(
+      'A TU MANERA',
+      'Preferencias.',
+      'Guardar sincroniza las preferencias con la app conectada. Si está cerrada, las recibe al volver a conectar.'
+    ) +
+    `<div class="settings-tabs day-tabs" role="tablist" aria-label="Secciones de preferencias">${panes.map(([k, label]) => `<button type="button" role="tab" id="settings-tab-${k}" class="day-tab ${k === settingsTab ? 'active' : ''}" aria-selected="${k === settingsTab}" aria-controls="settings-pane-${k}" data-settings-tab="${k}">${label}</button>`).join('')}</div>` +
+    panes.map(([k, , html]) => `<div class="settings-pane" id="settings-pane-${k}" role="tabpanel" aria-labelledby="settings-tab-${k}"${k === settingsTab ? '' : ' hidden'}>${html}</div>`).join('')
+  );
+}
+document.addEventListener('click', (event) => {
+  const tab = event.target.closest('[data-settings-tab]');
+  if (!tab) return;
+  settingsTab = tab.dataset.settingsTab;
+  document.querySelectorAll('[data-settings-tab]').forEach((b) => {
+    const on = b === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.settings-pane').forEach((pane) => (pane.hidden = pane.id !== `settings-pane-${settingsTab}`));
+});
 function navigate(name) {
   if (!TITLES[name]) return;
   if (name === 'queue') {
@@ -416,7 +491,11 @@ document.addEventListener('click',event=>{const button=event.target.closest('[da
 function animeDetailMarkup(a, eps, nextEpisode, personalForm) {
   const season=typeof yomaSeasonName==='function'?yomaSeasonName(a.season):a.season;
   const extra=typeof catalogMetadataExtra==='function'?catalogMetadataExtra(a):'';
-  return `<div class="detail-hero"><img class="detail-cover" src="${e(a.cover)}" alt="Portada de ${e(a.title)}"><div class="detail-info"><p class="eyebrow">${e(a.category||'Anime')}</p><h2>${e(a.title)}</h2></div><div class="detail-summary"><div class="detail-tags">${season?`<span>${e(season)}</span>`:''}<span>${a.catalog_complete?`${eps.length} capítulos`:'Capítulos disponibles'}</span></div>${typeof catalogMetadataInfo==='function'?catalogMetadataInfo(a):''}<details class="detail-synopsis"><summary>Sinopsis</summary><p>${e(a.synopsis||'Una nueva historia por descubrir.')}</p></details><div class="toolbar">${nextEpisode?`<button class="button primary" data-play="${nextEpisode.id}">${icon('play')}Ver capítulo ${e(nextEpisode.number)}</button>`:''}${button('favorite',a.favorite?'Favorito':'Guardar favorito','star',`data-slug="${e(a.slug)}"`,'small ghost')}${button('queue_all','Preparar todos','download',`data-slug="${e(a.slug)}" ${!a.catalog_complete||!eps.some(episodeCanPrepare)?'disabled':''}`,'small ghost')}</div></div></div>${detailProgressCards(a,eps)}<div class="episodes-header"><h3>Capítulos <span class="muted">(${eps.length})</span></h3>${state.user?.is_admin?button('sync_anime','Actualizar capítulos','refresh',`data-slug="${e(a.slug)}"`,'small ghost'):''}</div>${detailState.warning?`<p class="form-error">${e(detailState.warning)}</p>`:''}${state.user&&!a.catalog_complete?`<p class="muted">¿Falta algún capítulo? <button class="text-button" data-action="data_request" data-slug="${e(a.slug)}">Pedir actualización</button></p>`:''}${detailSeasonEpisodes(eps)}<div class="toolbar" style="margin-top:16px">${button('queue_selected','Preparar seleccionados','download',`data-slug="${e(a.slug)}" disabled`,'primary')}${a.status!=='none'?button('unfollow','Quitar de biblioteca','close',`data-slug="${e(a.slug)}"`,'ghost'):''}</div>${state.user&&typeof sourceMalPanel==='function'?`<details class="detail-fold"><summary>Mi conexión con MyAnimeList</summary>${sourceMalPanel(a)}</details>`:''}${personalForm?`<details class="detail-fold"><summary>Mi biblioteca y mis notas</summary>${personalForm}</details>`:''}${typeof detailRelationsView==='function'?detailRelationsView(detailState):''}${extra}${typeof detailDataView==='function'?detailDataView(detailState):''}`;
+  const synopsis=e(a.synopsis||'Una nueva historia por descubrir.');
+  const follow=a.status!=='none'?'':button('follow','Seguir','plus',`data-slug="${e(a.slug)}"`,'small ghost');
+  // Cabecera con la portada de fondo; debajo, capítulos a la izquierda y tu
+  // progreso, MAL y notas a la derecha (en móvil, una sola columna).
+  return `<div class="detail-hero"><img class="detail-backdrop" src="${e(a.cover)}" alt="" aria-hidden="true"><img class="detail-cover" src="${e(a.cover)}" alt="Portada de ${e(a.title)}"><div class="detail-info"><p class="eyebrow">${e(a.category||'Anime')}</p><h2>${e(a.title)}</h2></div><div class="detail-summary"><div class="detail-tags">${season?`<span>${e(season)}</span>`:''}<span>${a.catalog_complete?`${eps.length} capítulos`:'Capítulos disponibles'}</span>${a.active&&a.weekday?`<span>Nuevo cada ${e(DAYS[a.weekday-1].toLocaleLowerCase())}</span>`:''}</div>${typeof catalogMetadataInfo==='function'?catalogMetadataInfo(a):''}<div class="detail-synopsis"><p class="detail-synopsis-text">${synopsis}</p>${(a.synopsis||'').length>260?'<button type="button" class="text-button" data-synopsis-toggle aria-expanded="false">Leer más</button>':''}</div><div class="toolbar">${nextEpisode?`<button class="button primary" data-play="${nextEpisode.id}">${icon('play')}Ver capítulo ${e(nextEpisode.number)}</button>`:''}${follow}${button('favorite',a.favorite?'Favorito':'Guardar favorito','star',`data-slug="${e(a.slug)}"`,'small ghost')}${button('queue_all','Preparar todos','download',`data-slug="${e(a.slug)}" ${!a.catalog_complete||!eps.some(episodeCanPrepare)?'disabled':''}`,'small ghost')}</div></div></div><div class="detail-layout"><div class="detail-main"><div class="episodes-header"><h3>Capítulos <span class="muted">(${eps.length})</span></h3>${state.user?.is_admin?button('sync_anime','Actualizar capítulos','refresh',`data-slug="${e(a.slug)}"`,'small ghost'):''}</div>${detailState.warning?`<p class="form-error">${e(detailState.warning)}</p>`:''}${state.user&&!a.catalog_complete?`<p class="muted">¿Falta algún capítulo? <button class="text-button" data-action="data_request" data-slug="${e(a.slug)}">Pedir actualización</button></p>`:''}${detailSeasonEpisodes(eps)}<div class="toolbar detail-episode-actions">${button('queue_selected','Preparar seleccionados','download',`data-slug="${e(a.slug)}" disabled`,'primary')}${a.status!=='none'?button('unfollow','Quitar de biblioteca','close',`data-slug="${e(a.slug)}"`,'ghost'):''}</div></div><aside class="detail-aside" aria-label="Tu progreso y tus datos">${detailProgressCards(a,eps)}${state.user&&typeof sourceMalPanel==='function'?`<details class="detail-fold"><summary>Mi conexión con MyAnimeList</summary>${sourceMalPanel(a)}</details>`:''}${personalForm?`<details class="detail-fold"><summary>Mi biblioteca y mis notas</summary>${personalForm}</details>`:''}${typeof detailRelationsView==='function'?detailRelationsView(detailState):''}${extra}${typeof detailDataView==='function'?detailDataView(detailState):''}</aside></div>`;
 }
 async function queueItems(slugs, mode = 'latest', ids = []) {
   if (!requireUser()) return;

@@ -1,0 +1,459 @@
+/* Rediseño de YomaTV web (fase 1, 2026-11): barra lateral fija, portada con
+   filas horizontales y ficha en dos columnas. Se carga la última y usa los
+   tokens de yoma.css (copiados de lib/design/). La app Android (.yoma-native)
+   conserva su presentación. */
+
+:root { --rail-w: 248px; }
+
+/* ---------- Barra lateral (escritorio) ---------- */
+.yoma-rail, .header-search { display: none; }
+@media (min-width: 1200px) {
+  :root:not(.yoma-native) .yoma-rail {
+    display: flex; flex-direction: column; gap: 2px;
+    position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--rail-w);
+    padding: 18px 14px 16px; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--surface); border-right: 1px solid var(--line);
+  }
+  :root:not(.yoma-native) .workspace,
+  :root:not(.yoma-native)[data-sidebar-collapsed] .workspace { margin-left: var(--rail-w); width: auto; }
+  :root:not(.yoma-native) .yoma-sections,
+  :root:not(.yoma-native) .desktop-navigation,
+  :root:not(.yoma-native) #sidebar-toggle,
+  :root:not(.yoma-native) .site-header .brand,
+  :root:not(.yoma-native) .page-context { display: none; }
+  :root:not(.yoma-native) .header-inner { max-width: none; min-height: 72px; padding: 12px 32px; gap: 16px; }
+  :root:not(.yoma-native) .header-search { display: block; flex: 1; max-width: 560px; }
+  :root:not(.yoma-native)[data-view='discover'] .header-search { visibility: hidden; }
+  :root:not(.yoma-native) .navigation-menu { right: 24px; }
+}
+.rail-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; color: var(--text); text-decoration: none; }
+.rail-brand img { width: 36px; height: 36px; }
+.rail-brand > span { font: 800 21px/1.1 var(--font); }
+.rail-nav { display: grid; gap: 2px; }
+.yoma-rail .nav-item {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px;
+  padding: 9px 12px; border: 0; border-radius: 12px; background: transparent;
+  color: var(--muted); font: 600 15px/1.3 var(--font); text-align: left; cursor: pointer;
+}
+.yoma-rail .nav-item svg { width: 20px; height: 20px; flex: none; }
+.yoma-rail .nav-item:hover { background: var(--surface2); color: var(--text); }
+.yoma-rail .nav-item.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.yoma-rail .nav-item.active svg { color: var(--accent); }
+.yoma-rail .nav-count { margin-left: auto; min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--surface2); color: var(--muted); font-size: 13px; text-align: center; }
+.rail-label { margin: 18px 12px 6px; color: var(--muted); font: 700 12px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
+.rail-foot { margin-top: auto; padding-top: 16px; display: grid; gap: 10px; }
+.rail-pc {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface2); color: var(--text); text-align: left;
+}
+.rail-pc svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.rail-pc span { display: grid; gap: 2px; font-size: 14px; }
+.rail-pc span span { color: var(--muted); font-size: 13px; }
+.rail-links { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.rail-links a { color: var(--muted); font: 600 13px/1 var(--font); text-decoration: none; padding: 10px 4px; }
+.rail-links a:hover { color: var(--text); }
+.rail-links .to-manga { color: var(--yoma-manga); }
+.header-search .search-box { max-width: none; width: 100%; }
+.header-search input { width: 100%; border-radius: 999px; background: var(--surface); }
+
+/* ---------- Portada ---------- */
+.home-page { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+.home-page.is-filtered { gap: 20px; }
+.personal-guide { margin-bottom: 16px; padding: 10px 16px; }
+
+.discover-bar { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.discover-search-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 230px) auto; gap: 10px; align-items: end; }
+.discover-search-row .catalog-field { min-width: 0; }
+.discover-search-row .catalog-field > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.discover-search-row .select-input, .discover-search-row .catalog-more { height: 52px; min-height: 52px; border-radius: 999px; }
+.discover-search { width: 100%; max-width: none; min-width: 0; }
+.discover-search svg { top: 17px; }
+.discover-search input { width: 100%; height: 52px; min-height: 52px; border-radius: 999px; background: var(--surface); font-size: 16px; }
+.discover-chips {
+  display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-inline: contain;
+  scrollbar-width: none; padding: 2px 0 4px; min-width: 0;
+}
+.discover-chips::-webkit-scrollbar { display: none; }
+.discover-chip {
+  flex: none; min-height: 44px; padding: 8px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); font: 600 14px/1 var(--font);
+}
+.discover-chip:hover { color: var(--text); border-color: var(--text); }
+.discover-chip.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.discover-chip:focus-visible, .home-hero-dot:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.discover-chip-divider { flex: none; width: 1px; margin: 8px 4px; background: var(--line-strong); }
+.discover-bar .catalog-advanced { margin: 4px 0 0; }
+.discover-bar .catalog-chips { margin: 0; }
+.discover-bar .saved-searches { margin: 0; }
+.discover-active { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.discover-active:empty { display: none; }
+/* Sin filtros no hay nada que guardar: solo se ven las búsquedas guardadas. */
+.home-page:not(.is-filtered) .saved-searches [data-action='filters_save'],
+.home-page:not(.is-filtered) .saved-searches:not(:has(.saved-search)) { display: none; }
+
+/* Destacado en carrusel */
+.home-hero { position: relative; overflow: hidden; isolation: isolate; border-radius: var(--yoma-radius-xl); background: var(--surface); border: 1px solid var(--line); }
+.home-hero-slides { display: grid; }
+.home-slide {
+  grid-area: 1 / 1; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr);
+  gap: 32px; align-items: center; padding: 32px 40px 60px; overflow: hidden;
+  opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility .5s;
+}
+.home-slide.is-active { opacity: 1; visibility: visible; }
+.home-slide-backdrop {
+  position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px);
+  object-fit: cover; filter: blur(40px) saturate(1.25); opacity: .5; z-index: -2; pointer-events: none;
+}
+.home-slide::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, var(--surface) 10%, color-mix(in srgb, var(--surface) 72%, transparent) 55%, color-mix(in srgb, var(--surface) 30%, transparent));
+}
+.home-slide-poster { display: block; width: 172px; aspect-ratio: 2 / 3; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 44px #0008; background: var(--surface2); }
+.home-slide-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-slide-copy { min-width: 0; }
+.home-slide-eyebrow { margin: 0 0 8px; color: var(--accent); font: 700 13px/1.4 var(--font); letter-spacing: .08em; text-transform: uppercase; }
+.home-slide h2 {
+  margin: 0 0 10px; font: 800 clamp(24px, 2.6vw, 38px)/1.15 var(--font-display); letter-spacing: -.02em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-slide-tags { margin: 0 0 10px; color: var(--text); font-size: 14px; opacity: .85; }
+.home-slide-synopsis {
+  margin: 0 0 18px; max-width: 70ch; color: var(--muted); font-size: 15px; line-height: 1.6;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-slide-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-hero-controls { position: absolute; right: 18px; bottom: 10px; z-index: 2; display: flex; align-items: center; gap: 6px; }
+.home-hero-controls .icon-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; font-size: 22px; line-height: 1; }
+.home-hero-dots { display: flex; }
+.home-hero-dot { position: relative; width: 26px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.home-hero-dot::after { content: ''; position: absolute; left: 5px; right: 5px; top: 20px; height: 4px; border-radius: 4px; background: var(--line-strong); }
+.home-hero-dot.selected::after { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .home-slide { transition: none; } }
+
+/* Filas horizontales */
+.home-row { min-width: 0; }
+.home-row-head { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.home-row-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; min-width: 0; font: 750 22px/1.25 var(--font-display); letter-spacing: -.01em; }
+.home-row-count { padding: 3px 10px; border-radius: 999px; background: var(--surface2); color: var(--muted); font: 600 13px/1.2 var(--font); }
+.home-row-head .text-button { margin-left: auto; white-space: nowrap; font-size: 14px; }
+.home-row-arrows { display: flex; gap: 6px; }
+.home-row-head h2 + .home-row-arrows { margin-left: auto; }
+.home-row-arrows .icon-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; font-size: 22px; line-height: 1; }
+.home-row-track,
+.home-row .home-row-track > .card-grid.personal-cards {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 168px; grid-template-columns: none;
+  gap: 18px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x proximity;
+  scrollbar-width: thin; padding: 4px 2px 10px; min-width: 0;
+}
+.home-row-track:has(> .personal-cards) { display: block; overflow: visible; padding: 0; }
+.home-row-track > *, .home-row-track > .personal-cards > * { scroll-snap-align: start; min-width: 0; }
+.home-row-track > .personal-cards > * { display: flex; }
+.home-row-wide .home-row-track { grid-auto-columns: min(360px, 86%); }
+.home-row-wide .continue-card { display: flex; height: 100%; margin: 0; }
+.home-row .catalog-skeleton { min-height: 280px; }
+.home-mal-banner { margin: 0; }
+@media (hover: none), (max-width: 760px) { .home-row-arrows { display: none; } }
+
+/* Tarjetas densas en todas las vistas: portada, temporada, biblioteca y MAL */
+#main .card-grid:not(.personal-cards) { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 26px 16px; }
+#main .anime-card .poster { aspect-ratio: 2 / 3; border-radius: 14px; }
+#main .anime-card:hover .poster { transform: translateY(-4px); }
+#main .anime-card .format-badge,
+#main .anime-card .poster .card-status { display: none; }
+/* En las filas basta con título, formato y acciones. */
+.home-row .anime-card .airing-countdown,
+.home-row .anime-card .mal-card-progress { display: none; }
+#main .anime-card .poster .episode-badge { left: 8px; bottom: 8px; padding: 3px 10px; font-size: 13px; }
+#main .anime-card .card-favorite { width: 40px; height: 40px; min-width: 40px; min-height: 40px; right: 6px; top: 6px; padding: 10px; }
+#main .anime-card .card-favorite svg { width: 18px; height: 18px; }
+#main .anime-card .card-title,
+:root[data-density] #main .anime-card .card-title { font-size: 15px; line-height: 1.35; height: auto; min-height: 40px; margin: 10px 0 2px; }
+#main .anime-card .card-meta { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#main .anime-card .card-meta .dot { display: inline-block; vertical-align: middle; margin: 0 5px; }
+#main .anime-card .airing-countdown,
+#main .anime-card .mal-card-progress { margin: 4px 0 0; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#main .anime-card .card-actions { flex-direction: row; gap: 6px; padding-top: 10px; }
+#main .anime-card .card-actions .card-follow { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 10px; }
+#main .anime-card .card-download { flex: 1; min-width: 0; }
+#main .anime-card .card-download .button { width: 100%; min-height: 40px; padding: 6px 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center; }
+
+/* Catálogo completo */
+.catalog-section { min-width: 0; }
+.catalog-section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 0 0 18px; padding-top: 28px; border-top: 1px solid var(--line); }
+.is-filtered .catalog-section-head { padding-top: 0; border-top: 0; }
+.catalog-section-head h2 { margin: 0; font: 800 26px/1.2 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.catalog-section .catalog-count { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); font-size: 14px; }
+.catalog-section .catalog-count p { margin: 0; }
+.catalog-section .catalog-pagination { margin-top: 28px; }
+
+/* Descargas de la app: franja discreta al final */
+.home-page .app-download-section {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center;
+  margin: 8px 0 0; padding: 20px 24px; border-radius: var(--yoma-radius-lg);
+}
+.home-page .app-download-section h2 { margin: 2px 0 4px; font-size: 20px; }
+.home-page .app-download-section > div > p { margin: 0; font-size: 14px; }
+.home-page .app-download-options { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.home-page .app-download-options article { display: grid; gap: 4px; padding: 0; border: 0; background: none; }
+.home-page .app-download-options article h3,
+.home-page .app-download-options article > p,
+.home-page .app-download-options .app-platform { display: none; }
+.home-page .app-download-options small { color: var(--muted); font-size: 13px; }
+.home-page .app-download-section > .text-button { grid-column: 1 / -1; justify-self: start; }
+
+/* ---------- Ficha del anime ---------- */
+.dialog.anime-dialog { max-width: 1180px; padding: 0; }
+.anime-dialog .detail-hero {
+  position: relative; isolation: isolate; overflow: hidden; margin: 0;
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 4px 32px;
+  padding: 44px 44px 28px;
+}
+.detail-backdrop {
+  position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px);
+  object-fit: cover; filter: blur(44px) saturate(1.3); opacity: .55; z-index: -2; pointer-events: none;
+}
+.anime-dialog .detail-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 35%, transparent), var(--bg) 96%);
+}
+.anime-dialog .detail-cover { width: 200px; max-height: none; grid-row: 1 / span 2; border-radius: 18px; box-shadow: 0 24px 48px #0008; }
+.anime-dialog .detail-info, .anime-dialog .detail-summary { grid-column: 2; min-width: 0; }
+.anime-dialog .detail-info h2 { margin: 6px 0 10px; font-size: clamp(26px, 3vw, 40px); line-height: 1.15; padding-right: 40px; }
+.anime-dialog .detail-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-synopsis { margin: 4px 0 0; }
+.detail-synopsis-text {
+  margin: 10px 0 2px !important; max-width: 78ch; color: var(--muted); font-size: 15px; line-height: 1.65;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.detail-synopsis-text.is-open { display: block; }
+.detail-synopsis .text-button { min-height: 44px; font-size: 14px; }
+.anime-dialog .detail-summary > .toolbar { margin-top: 12px; }
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; align-items: start; padding: 8px 44px 44px; }
+.detail-main, .detail-aside { min-width: 0; }
+.detail-main .episodes-header { margin-top: 0; }
+.detail-aside { display: flex; flex-direction: column; gap: 12px; }
+.detail-aside .detail-progress { grid-template-columns: 1fr; gap: 10px; margin: 0; }
+.detail-aside .detail-progress article { padding: 14px 16px; }
+.detail-aside .detail-progress strong { font-size: 22px; }
+.detail-aside .detail-fold { margin: 0; }
+.detail-episode-actions { margin-top: 16px; }
+/* Episodios más compactos con ratón: número y casilla en una línea. */
+@media (pointer: fine) {
+  .anime-dialog .episodes-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .anime-dialog .episode { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; padding: 12px; border-radius: 14px; }
+  .anime-dialog .episode > strong { grid-column: 1; font-size: 19px; line-height: 1.2; }
+  .anime-dialog .episode > label { grid-column: 2; grid-row: 1; min-height: 32px; min-width: 32px; justify-content: center; font-size: 0; gap: 0; }
+  .anime-dialog .episode > label input { width: 20px; height: 20px; }
+  .anime-dialog .episode-download-status { grid-column: 1 / -1; font-size: 13px; }
+  .anime-dialog .episode > button { grid-column: 1 / -1; min-height: 34px; padding: 6px 8px; font-size: 13px; }
+  .anime-dialog .episode .episode-watch-button { min-height: 38px; margin-top: 4px; }
+}
+
+@media (max-width: 1000px) {
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .detail-aside .detail-progress { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- Tableta y móvil ---------- */
+@media (max-width: 900px) {
+  .home-page { gap: 26px; }
+  .home-slide { gap: 20px; padding: 24px 24px 60px; }
+  .home-slide-poster { width: 130px; }
+  .home-page .app-download-section { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .discover-search-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .discover-search-row .search-box { grid-column: 1 / -1; grid-row: 1; order: -1; }
+  .discover-search-row .catalog-more { justify-self: end; }
+  .home-hero { border-radius: var(--yoma-radius-lg); }
+  /* Portada a la izquierda y datos a la derecha; sinopsis y botones debajo, a lo ancho. */
+  .home-slide { grid-template-columns: 96px minmax(0, 1fr); gap: 6px 16px; align-items: start; align-content: start; padding: 18px 16px 58px; }
+  .home-slide-copy { display: contents; }
+  .home-slide-poster { width: 96px; border-radius: 12px; grid-column: 1; grid-row: 1 / span 3; }
+  .home-slide-eyebrow, .home-slide h2, .home-slide-tags { grid-column: 2; margin: 0; }
+  .home-slide h2 { font-size: 20px; }
+  .home-slide-eyebrow { font-size: 12px; }
+  .home-slide-tags { font-size: 13px; }
+  .home-slide-synopsis { grid-column: 1 / -1; -webkit-line-clamp: 2; font-size: 14px; margin: 8px 0 4px; }
+  .home-slide-actions { grid-column: 1 / -1; flex-wrap: nowrap; }
+  .home-slide-actions .button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 12px; font-size: 14px; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-hero-controls { right: 8px; bottom: 6px; }
+  .home-row-head h2 { font-size: 19px; }
+  .home-row-track, .home-row .home-row-track > .card-grid.personal-cards { grid-auto-columns: 132px; gap: 12px; }
+  .home-row-wide .home-row-track { grid-auto-columns: min(320px, 88%); }
+  #main .card-grid:not(.personal-cards) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 10px; }
+  #main .anime-card .card-title,
+  :root[data-density] #main .anime-card .card-title { font-size: 14px; min-height: 38px; margin-top: 8px; }
+  #main .anime-card .card-meta { font-size: 13px; }
+  #main .anime-card .airing-countdown, #main .anime-card .mal-card-progress { display: none; }
+  #main .anime-card .card-actions .card-follow { position: absolute; left: 6px; top: 6px; z-index: 4; background: #101014dd; color: #ffffff !important; border-color: transparent; }
+  #main .anime-card .card-download .button { padding: 6px 4px; gap: 4px; font-size: 13px; }
+  #main .anime-card .card-download .button svg { width: 14px; height: 14px; flex: none; }
+  .catalog-section-head h2 { font-size: 22px; }
+  .home-page .app-download-section { padding: 18px; }
+
+  .dialog.anime-dialog { padding: 0; }
+  .anime-dialog .detail-hero { grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; padding: 56px 16px 18px; }
+  .anime-dialog .detail-cover { width: 96px; grid-row: 1; border-radius: 12px; }
+  .anime-dialog .detail-info { grid-column: 2; align-self: end; }
+  .anime-dialog .detail-info h2 { font-size: 22px; padding-right: 0; }
+  .anime-dialog .detail-summary { grid-column: 1 / -1; }
+  .detail-synopsis-text { -webkit-line-clamp: 3; font-size: 14px; }
+  .detail-layout { padding: 4px 16px 24px; gap: 20px; }
+  .detail-aside .detail-progress { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 350px) {
+  #main .card-grid:not(.personal-cards) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+}
+
+/* ---------- Fases 2 y 3: resto de secciones ----------
+   Cabecera compacta, barras de filtro en una línea, parrilla semanal en
+   Temporada y preferencias por pestañas. */
+#main > .page-title {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap;
+  min-height: 0; margin: 0 0 18px; padding: 0;
+}
+#main > .page-title > div { min-width: 0; max-width: 72ch; }
+#main > .page-title .eyebrow { margin: 0 0 4px; font-size: 12px; letter-spacing: .08em; }
+#main > .page-title h1 { margin: 0; font: 800 clamp(26px, 2.4vw, 32px)/1.15 var(--font-display); letter-spacing: -.02em; }
+#main > .page-title h1 + p { margin: 6px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+#main > .page-title > .toolbar, #main > .page-title > .button { flex-wrap: wrap; margin: 0; }
+#main > .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 14px; padding: 0; }
+#main > .filter-bar .search-box, #main > .filter-bar > .form-input { flex: 1 1 240px; max-width: 420px; margin: 0; }
+#main > .filter-bar .day-tabs { flex-wrap: wrap; margin: 0; }
+#main > .filter-bar > select { width: auto; flex: 0 1 220px; min-width: 160px; margin: 0; }
+#main > .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 16px; }
+#main > .section-heading p { margin: 0; color: var(--muted); font-size: 14px; }
+#main > .section-heading .toolbar { flex-wrap: wrap; gap: 8px; }
+#main > .note-banner { margin: 0 0 16px; padding: 12px 16px; font-size: 14px; }
+#main > .muted { margin: 0 0 12px; font-size: 14px; }
+#main > .empty { padding: 40px 24px; }
+.day-tab.is-today:not(.active) { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Temporada: parrilla semanal */
+.week-board {
+  display: grid; grid-template-columns: repeat(7, minmax(118px, 1fr)); gap: 10px; align-items: start;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px;
+}
+.week-day { container-type: inline-size; min-width: 0; scroll-snap-align: start; border: 1px solid var(--line); border-radius: var(--yoma-radius-lg); background: var(--surface); overflow: hidden; }
+.week-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.week-day > header {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 4px; border-bottom: 1px solid var(--line); background: var(--surface2);
+}
+.week-day-name {
+  min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  color: var(--text); font: 800 15px/1.2 var(--font); text-align: left;
+}
+.week-day-name:hover { color: var(--accent); }
+.week-today { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 12px/1.4 var(--font); }
+.week-day-count { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 700; }
+.week-day-list { display: grid; gap: 2px; padding: 6px; }
+.week-item {
+  position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 10px;
+  width: 100%; min-height: 60px; padding: 5px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  color: var(--text); text-align: left;
+}
+.week-item:hover, .week-item:focus-visible { background: var(--surface2); }
+.week-item img { width: 38px; height: 54px; border-radius: 6px; object-fit: cover; background: var(--surface2); }
+.week-item-body { display: grid; gap: 2px; min-width: 0; }
+.week-item-body strong {
+  font: 700 14px/1.3 var(--font); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.week-item-body > span { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-item-mark {
+  position: absolute; left: 1px; top: 1px; display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+}
+.week-item-mark svg { width: 12px; height: 12px; }
+.week-empty { margin: 0; padding: 14px 8px; color: var(--muted); font-size: 14px; }
+/* Columnas estrechas (portátiles de 1280 px): solo texto para que quepan los siete días. */
+@container (max-width: 150px) {
+  .week-item { grid-template-columns: minmax(0, 1fr); min-height: 52px; padding: 6px 8px; }
+  .week-item img { display: none; }
+  .week-item.is-following { box-shadow: inset 3px 0 0 var(--accent); }
+  .week-item-mark { display: none; }
+}
+
+/* Radio: cabecera baja y canciones en filas compactas */
+#main > .radio-hero { min-height: 0; padding: 28px 36px; gap: 24px; margin-bottom: 16px; }
+.radio-hero h1 { margin: 6px 0 8px; font-size: clamp(30px, 3.2vw, 44px); line-height: 1.08; }
+.radio-hero h1 + p { margin: 0 0 14px; font-size: 15px; }
+.radio-hero .radio-record { zoom: .62; flex: none; }
+#main > .radio-settings { margin: 0 0 8px; padding: 12px 16px; }
+#main > .radio-privacy { margin: 0 0 18px; font-size: 13px; line-height: 1.5; }
+.radio-list { display: grid; gap: 6px; }
+.radio-list .radio-song { min-height: 0; padding: 8px 12px; gap: 12px; align-items: center; }
+.radio-song .song-art { width: 44px; height: 44px; }
+.radio-song .song-copy { display: grid; gap: 2px; min-width: 0; }
+.radio-song .song-copy > * { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.radio-song .song-copy small { color: var(--muted); font-size: 13px; }
+.radio-song .song-views { white-space: nowrap; font-size: 13px; text-align: right; }
+@media (pointer: fine) {
+  .radio-song .song-title { min-height: 26px; padding: 0; text-align: left; }
+  .radio-song .song-copy small { display: none; }
+}
+@media (max-width: 760px) {
+  #main > .radio-hero { padding: 22px 18px; }
+  .radio-hero .radio-record { display: none; }
+  .radio-hero h1 { font-size: 28px; }
+  .radio-hero h1 + p { font-size: 15px; }
+  /* Fila: carátula (reproduce) | título y artista | enlace; botones de biblioteca debajo. */
+  .radio-list .radio-song { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 2px 12px; padding: 8px 10px; }
+  .radio-song .song-number, .radio-song .song-copy small { display: none; }
+  .radio-song .song-art { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  .radio-song .song-copy { grid-column: 2; grid-row: 1; }
+  .radio-song .song-title { min-height: 24px; padding: 0; text-align: left; }
+  .radio-song .song-library { grid-column: 2; grid-row: 2; }
+  .radio-song > .icon-button { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
+}
+
+/* Preferencias por pestañas */
+.settings-tabs { margin: 0 0 18px; flex-wrap: wrap; }
+.settings-pane[hidden] { display: none !important; }
+.settings-pane > .panel, .settings-pane > form > .settings-grid > .panel { margin: 0 0 16px; }
+.settings-pane .settings-grid { gap: 16px; margin: 0; }
+.settings-pane .settings-footer { position: sticky; bottom: 12px; z-index: 2; margin-top: 4px; box-shadow: 0 12px 32px #0006; }
+.settings-pane .appearance-panel, .settings-pane .maintenance-panel { max-width: 860px; }
+
+/* Cola para la PC */
+#main > .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+#main > .stats .stat { min-height: 0; padding: 14px 16px; }
+#main > .queue-backup { margin-top: 16px; }
+
+/* Actividad, avisos y estadísticas */
+.history-list, .notification-list { display: grid; gap: 6px; }
+.history-item { padding: 12px 16px; }
+.notification-row { padding: 10px 14px; }
+.notification-row img { width: 42px; height: 60px; border-radius: 8px; object-fit: cover; }
+.feature-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0 0 16px; }
+
+/* Cuenta y colecciones */
+.account-identity { margin: 0 0 16px; }
+#main > .panel, .account-grid > .panel { margin: 0 0 16px; }
+.account-grid { gap: 16px; }
+
+@media (max-width: 1000px) {
+  .week-board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 34%); }
+}
+@media (max-width: 760px) {
+  #main > .page-title { margin-bottom: 14px; }
+  #main > .page-title .eyebrow { display: none; }
+  #main > .page-title h1 + p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #main > .section-heading .toolbar { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  #main > .section-heading .toolbar > * { flex: none; }
+  #main > .page-title h1 { font-size: 24px; }
+  #main > .page-title h1 + p { font-size: 14px; }
+  #main > .filter-bar .search-box, #main > .filter-bar > .form-input { max-width: none; flex-basis: 100%; }
+  #main > .filter-bar .day-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  #main > .filter-bar .day-tabs .day-tab { flex: none; }
+  .week-board { grid-auto-columns: 82%; gap: 10px; }
+  .settings-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .settings-tabs .day-tab { flex: none; }
+  .settings-pane .settings-footer { bottom: 76px; }
+  #main > .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #main > .stats .stat { padding: 10px; }
+}

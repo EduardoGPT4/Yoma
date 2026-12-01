@@ -106,6 +106,10 @@ function catalogChips() {
   return chips.length?`<div class="catalog-chips" aria-label="Filtros activos">${chips.join('')}${button('catalog_clear','Limpiar filtros','','','small ghost')}</div>`:'';
 }
 function catalogView() {
+  // La web usa la portada de portada.js; la app Android conserva la suya.
+  return typeof homeView==='function'&&homeActive()?homeView():catalogViewClassic();
+}
+function catalogViewClassic() {
   const featured=state.anime.filter(a=>a.active).slice(0,3), total=catalogState?.all_total??'…';
   const advanced=Object.keys(catalogFilters).filter(k=>!['page','search','category','order'].includes(k)).reduce((n,k)=>n+(Array.isArray(catalogFilters[k])?catalogFilters[k].length:Number(catalogFilters[k]!==CATALOG_DEFAULTS[k])),0);
   const filtered=Boolean(advanced || catalogFilters.search || catalogFilters.category || catalogFilters.order!=='recent' || catalogFilters.page>1);
@@ -259,7 +263,7 @@ async function catalogAction(action,b) {
   else if(action==='catalog_clear') Object.assign(catalogFilters,CATALOG_DEFAULTS,{include_genres:[],exclude_genres:[]});
   catalogWriteRoute();
   await loadCatalog();
-  if(['catalog_previous','catalog_next','catalog_go'].includes(action)) document.querySelector('.catalog-filter-panel')?.scrollIntoView({behavior:'smooth'});
+  if(['catalog_previous','catalog_next','catalog_go'].includes(action)) (document.querySelector('#catalog-section')||document.querySelector('.catalog-filter-panel'))?.scrollIntoView({behavior:'smooth'});
 }
 document.addEventListener('input',event=>{
   if(event.target.id==='catalog-search') {
