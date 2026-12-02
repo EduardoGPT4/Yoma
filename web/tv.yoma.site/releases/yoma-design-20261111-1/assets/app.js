@@ -292,7 +292,7 @@ function render() {
     `${typeof YomaAvatar==='undefined'?`<span class="avatar">${e((state.user?.name || 'S').slice(0, 1).toUpperCase())}</span>`:YomaAvatar.html(state.user?.name)}<span>${e(state.user?.name || 'Mi cuenta')}</span>`;
   $('#queue-badge').textContent = state.queue_totals?.queued ?? activeJobs().length;
   document.querySelectorAll('[data-queue-count]').forEach((n) => (n.textContent = $('#queue-badge').textContent));
-  document.documentElement.dataset.view = view;
+  document.documentElement.dataset.yomaView = view;
   document
     .querySelectorAll('[data-view]')
     .forEach((b) =>

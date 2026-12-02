@@ -23,7 +23,7 @@
   :root:not(.yoma-native) .page-context { display: none; }
   :root:not(.yoma-native) .header-inner { max-width: none; min-height: 72px; padding: 12px 32px; gap: 16px; }
   :root:not(.yoma-native) .header-search { display: block; flex: 1; max-width: 560px; }
-  :root:not(.yoma-native)[data-view='discover'] .header-search { visibility: hidden; }
+  :root:not(.yoma-native)[data-yoma-view='discover'] .header-search { visibility: hidden; }
   :root:not(.yoma-native) .navigation-menu { right: 24px; }
 }
 .rail-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; color: var(--text); text-decoration: none; }
@@ -53,7 +53,8 @@
 .rail-links a { color: var(--muted); font: 600 13px/1 var(--font); text-decoration: none; padding: 10px 4px; }
 .rail-links a:hover { color: var(--text); }
 .rail-links .to-manga { color: var(--yoma-manga); }
-.header-search .search-box { max-width: none; width: 100%; }
+.header-search .search-box { display: block; position: relative; max-width: none; width: 100%; }
+.header-search .search-box svg { top: 50%; transform: translateY(-50%); pointer-events: none; }
 .header-search input { width: 100%; border-radius: 999px; background: var(--surface); }
 
 /* ---------- Portada ---------- */
