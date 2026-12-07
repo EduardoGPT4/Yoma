@@ -95,6 +95,14 @@ object LocalAnimePlatform {
                                 "pauseAll" -> Queue.pauseLocal(context)
                                 "resumeAll" -> {prefs.paused=false;Queue.startLocal(context,true)}
                                 "wifi" -> {prefs.wifiOnly=args.getBoolean("value");if(!prefs.paused)Queue.startLocal(context,true)}
+                                // Pone esos episodios, en ese orden, delante de la cola.
+                                "prioritize" -> {
+                                    val list=args.getJSONArray("keys");val keys=(0 until list.length()).map{list.getString(it)}
+                                    require(keys.size in 1..500&&keys.all{Regex("[0-9a-f]{64}").matches(it)}){"Episodios no válidos."}
+                                    store(context).use{it.prioritize(1L,keys)}
+                                    // Si la cola estaba parada, arranca; si está en marcha, el siguiente ya es este.
+                                    if(!prefs.paused)Queue.startLocal(context)
+                                }
                                 else -> store(context).use { db ->
                                     val ep=db.get(args.getString("key"),1L)?:error("El episodio no está en la cola.")
                                     when(action) {

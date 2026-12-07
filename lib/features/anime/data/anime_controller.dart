@@ -889,6 +889,29 @@ class AnimeController extends ChangeNotifier {
     await refreshDownloads();
   }
 
+  /// Pone los pendientes de [items], en ese orden, delante de la cola de
+  /// descargas; los pausados o con error vuelven a la cola. El episodio que
+  /// ya se está descargando termina antes.
+  /// Devuelve el aviso para mostrar, o `null` si no había nada pendiente.
+  Future<String?> prioritizeDownloads(Iterable<AnimeDownload> items) async {
+    final keys = [
+      for (final d in items)
+        if (!d.ready && d.state != 'downloading' && d.state != 'verifying')
+          d.key,
+    ];
+    if (keys.isEmpty) return null;
+    final busy = downloads.any(
+      (d) => {'downloading', 'verifying'}.contains(d.state),
+    );
+    await transfers.control('prioritize', keys: keys);
+    await refreshDownloads();
+    final what = keys.length == 1 ? 'Se descargará' : 'Se descargarán';
+    if (paused) return '$what primero cuando reanudes la cola.';
+    return busy
+        ? '$what en cuanto termine el episodio en curso.'
+        : '$what primero.';
+  }
+
   /// Borra los archivos descargados y cancela los pendientes de [items].
   /// Android no deja borrar mientras se descarga algo: la cola se pausa,
   /// se borra y se reanuda si estaba en marcha.

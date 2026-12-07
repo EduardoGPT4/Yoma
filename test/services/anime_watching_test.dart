@@ -46,9 +46,28 @@ class _Queue extends LocalAnimeDownloads {
   final controls = <String>[];
   bool paused = false, released = false;
   @override
-  Future<void> control(String action, {String? key, bool? value}) async {
-    controls.add(key == null ? action : '$action $key');
+  Future<void> control(
+    String action, {
+    String? key,
+    bool? value,
+    List<String>? keys,
+  }) async {
+    controls.add(
+      keys != null
+          ? '$action ${keys.join(',')}'
+          : key == null
+          ? action
+          : '$action $key',
+    );
     switch (action) {
+      case 'prioritize':
+        // Como Android: esos episodios pasan, en ese orden, al principio.
+        final first = [
+          for (final k in keys!) ...items.where((i) => i['key'] == k),
+        ];
+        items
+          ..removeWhere(first.contains)
+          ..insertAll(0, first);
       case 'pauseAll':
         paused = true;
       case 'resumeAll':
@@ -226,6 +245,53 @@ void main() {
     ]);
     expect(queue.numbers, ['1']);
     expect(app.downloads.map((d) => d.number), ['1']);
+  });
+
+  test('«Descargar primero» adelanta los pendientes sin tocar el que se '
+      'descarga ni los descargados', () async {
+    credentials.value = null;
+    final app = controller();
+    queue.items.addAll([
+      {
+        'key': 'uno:1:SUB',
+        'slug': 'uno',
+        'number': '1',
+        'state': 'downloading',
+      },
+      {'key': 'uno:2:SUB', 'slug': 'uno', 'number': '2', 'state': 'queued'},
+      {'key': 'dos:1:SUB', 'slug': 'dos', 'number': '1', 'state': 'queued'},
+      {'key': 'dos:2:SUB', 'slug': 'dos', 'number': '2', 'state': 'failed'},
+      {
+        'key': 'dos:0:SUB',
+        'slug': 'dos',
+        'number': '0',
+        'state': 'done',
+        'file': '/x.mp4',
+      },
+    ]);
+    await app.refreshDownloads();
+    final dos = app.downloads.where((d) => d.slug == 'dos').toList();
+    expect(
+      await app.prioritizeDownloads(dos),
+      'Se descargarán en cuanto termine el episodio en curso.',
+    );
+    // Solo los pendientes de «dos», en el orden pedido.
+    expect(queue.controls, ['prioritize dos:1:SUB,dos:2:SUB']);
+    expect(app.downloads.map((d) => d.key).take(2), ['dos:1:SUB', 'dos:2:SUB']);
+
+    // El que se está descargando o uno ya descargado no se adelanta.
+    queue.controls.clear();
+    expect(
+      await app.prioritizeDownloads(
+        app.downloads.where((d) => d.number != '2' || d.slug != 'dos'),
+      ),
+      'Se descargarán en cuanto termine el episodio en curso.',
+    );
+    expect(queue.controls, ['prioritize dos:1:SUB,uno:2:SUB']);
+    expect(
+      await app.prioritizeDownloads([app.downloads.firstWhere((d) => d.ready)]),
+      isNull,
+    );
   });
 
   group('episodios vistos', () {

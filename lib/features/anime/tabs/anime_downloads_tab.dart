@@ -3,6 +3,31 @@ part of '../native_anime_screen.dart';
 // Descargas: un anime por tarjeta; al pulsarla se abre su página con los
 // episodios descargados y los que siguen en la cola.
 
+/// Pone [items] delante de la cola y avisa de cuándo empezarán.
+Future<void> _prioritizeDownloads(
+  BuildContext context,
+  AnimeController app,
+  List<AnimeDownload> items,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final text = await app.prioritizeDownloads(items);
+    if (text != null) messenger.showSnackBar(SnackBar(content: Text(text)));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(animeErrorText(e))));
+  }
+}
+
+/// Episodios que aún pueden adelantarse en la cola (ni descargados ni en
+/// plena descarga).
+List<AnimeDownload> _waiting(Iterable<AnimeDownload> items) => [
+  for (final d in items)
+    if (!d.ready && d.state != 'downloading' && d.state != 'verifying') d,
+];
+
+int _byNumber(AnimeDownload a, AnimeDownload b) =>
+    (double.tryParse(a.number) ?? 0).compareTo(double.tryParse(b.number) ?? 0);
+
 class _AnimeDownloads extends StatefulWidget {
   final AnimeController app;
   final void Function(AnimeDetail, AnimeEpisode) play;
@@ -178,7 +203,8 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
             const AnimeMessage(
               'Descarga episodios desde una ficha o el reproductor para verlos aquí.',
             ),
-          for (final group in _groups(jobs)) _group(context, group),
+          for (final group in _groups(jobs))
+            _group(context, group, next: _nextSlug(all)),
         ],
       ),
     );
@@ -194,8 +220,23 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
     return groups.values.toList();
   }
 
+  /// Anime del episodio que se descarga ahora o que va primero en la cola.
+  String? _nextSlug(List<AnimeDownload> all) {
+    for (final d in all) {
+      if (d.state == 'downloading' || d.state == 'verifying') return d.slug;
+    }
+    for (final d in all) {
+      if (d.state == 'queued' || d.state == 'retry') return d.slug;
+    }
+    return null;
+  }
+
   /// Tarjeta de un anime; abre su página con los episodios.
-  Widget _group(BuildContext context, List<AnimeDownload> items) {
+  Widget _group(
+    BuildContext context,
+    List<AnimeDownload> items, {
+    String? next,
+  }) {
     final theme = Theme.of(context);
     final first = items.first;
     final ready = items.where((d) => d.ready).length;
@@ -272,6 +313,16 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
                     ],
                   ),
                 ),
+                if (first.slug != next && _waiting(items).isNotEmpty)
+                  IconButton(
+                    tooltip: 'Descargar primero',
+                    onPressed: () => _prioritizeDownloads(
+                      context,
+                      widget.app,
+                      _waiting(items)..sort(_byNumber),
+                    ),
+                    icon: const Icon(Icons.vertical_align_top_rounded),
+                  ),
                 const Icon(Icons.chevron_right_rounded),
               ],
             ),
@@ -282,8 +333,8 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
   }
 }
 
-/// Página de un anime descargado: primero los episodios descargados y después
-/// los que están en cola, cada lista por número de episodio.
+/// Página de un anime descargado: primero los episodios descargados, por
+/// número, y después los que están en cola, en el orden en que se bajarán.
 class _AnimeDownloadedPage extends StatefulWidget {
   final AnimeController app;
   final String slug, title, cover;
@@ -398,11 +449,6 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
     }
   }
 
-  static int _byNumber(AnimeDownload a, AnimeDownload b) =>
-      (double.tryParse(a.number) ?? 0).compareTo(
-        double.tryParse(b.number) ?? 0,
-      );
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.app,
@@ -412,7 +458,9 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
           .where((d) => d.slug == widget.slug)
           .toList();
       final ready = items.where((d) => d.ready).toList()..sort(_byNumber);
-      final active = items.where((d) => !d.ready).toList()..sort(_byNumber);
+      // La lista ya llega en el orden de la cola.
+      final active = items.where((d) => !d.ready).toList();
+      final waiting = _waiting(active);
       final bytes = items.fold<int>(0, (n, d) => n + d.bytes);
       return Scaffold(
         appBar: AppBar(
@@ -427,10 +475,30 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
                 onSelected: (v) {
                   if (v == 'detail') widget.detail(widget.slug);
                   if (v == 'delete') unawaited(_deleteAll(items));
+                  if (v == 'first') {
+                    unawaited(
+                      _prioritizeDownloads(
+                        context,
+                        widget.app,
+                        waiting..sort(_byNumber),
+                      ),
+                    );
+                  }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'detail', child: Text('Ver ficha')),
-                  PopupMenuItem(value: 'delete', child: Text('Eliminar todo')),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'detail',
+                    child: Text('Ver ficha'),
+                  ),
+                  if (waiting.isNotEmpty)
+                    const PopupMenuItem(
+                      value: 'first',
+                      child: Text('Descargar este anime primero'),
+                    ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Eliminar todo'),
+                  ),
                 ],
               ),
           ],
@@ -563,6 +631,10 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
             await _play(d);
             return;
           }
+          if (v == 'first') {
+            await _prioritizeDownloads(context, widget.app, [d]);
+            return;
+          }
           if (v == 'delete' || v == 'cancel') {
             final yes = await _confirm(
               d.ready ? 'Eliminar descarga' : 'Cancelar descarga',
@@ -578,6 +650,11 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
             const PopupMenuItem(
               value: 'play',
               child: Text('Reproducir sin conexión'),
+            ),
+          if (_waiting([d]).isNotEmpty)
+            const PopupMenuItem(
+              value: 'first',
+              child: Text('Descargar primero'),
             ),
           if (!d.ready)
             const PopupMenuItem(value: 'pause', child: Text('Pausar')),

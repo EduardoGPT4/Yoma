@@ -124,11 +124,15 @@ class LocalAnimeDownloads {
     return await channel.invokeMethod<int>('migrate') ?? 0;
   }
 
-  Future<void> control(String action, {String? key, bool? value}) =>
-      channel.invokeMethod<void>(
-        'control',
-        jsonEncode({'action': action, 'key': ?key, 'value': ?value}),
-      );
+  Future<void> control(
+    String action, {
+    String? key,
+    bool? value,
+    List<String>? keys,
+  }) => channel.invokeMethod<void>(
+    'control',
+    jsonEncode({'action': action, 'key': ?key, 'value': ?value, 'keys': ?keys}),
+  );
 }
 
 class AnimeSourceFailureCompat implements Exception {

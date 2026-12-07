@@ -114,6 +114,35 @@ class Store(private val context: Context, private val databaseName: String = "yo
         }
     }
     fun list(owner: Long): List<Episode> = read("owner=?", arrayOf(owner.toString()))
+    /** Siguiente episodio que toca descargar: el primero de la cola (por `added`) en
+     *  espera o por reintentar, sin repetir los ya intentados en esta pasada. */
+    fun next(owner: Long, skip: Set<String> = emptySet()): Episode? =
+        read("owner=? AND state IN ('queued','retry')", arrayOf(owner.toString())).firstOrNull { it.key !in skip }
+    /** Pone [keys], en ese orden, delante de toda la cola. `added` es la posición en la
+     *  cola (solo se usa para ordenar). Los pausados o fallidos vuelven a la cola; los
+     *  descargados y eliminados no se mueven; el episodio que ya se está descargando
+     *  termina antes. Devuelve cuántos se movieron. */
+    @Synchronized fun prioritize(owner: Long, keys: List<String>): Int {
+        val ordered = keys.distinct()
+        if (ordered.isEmpty()) return 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val first = db.rawQuery("SELECT MIN(added) FROM downloads WHERE owner=?", arrayOf(owner.toString())).use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else System.currentTimeMillis()
+            }
+            var moved = 0
+            ordered.forEachIndexed { index, key ->
+                val values = ContentValues().apply { put("added", first - ordered.size + index) }
+                val args = arrayOf(key, owner.toString())
+                moved += db.update("downloads", values, "id=? AND owner=? AND state NOT IN ('done','removed')", args)
+                db.update("downloads", ContentValues().apply { put("state", "queued"); put("attempts", 0); put("error", "") },
+                    "id=? AND owner=? AND state IN ('paused','failed')", args)
+            }
+            db.setTransactionSuccessful()
+            return moved
+        } finally { db.endTransaction() }
+    }
     /** Todos los episodios no eliminados, de cualquier cuenta (para migrarlos). */
     fun all(online: Boolean = false): List<Episode> = read("state<>?", arrayOf("removed"), online)
     /** Registra un episodio cuyo archivo ya está en [video]: entra completo, sin pasar

@@ -59,6 +59,26 @@ class LocalAnimeStoreTest {
       } finally { db.list(1).filter{it.slug=="qa-local-requeue"}.forEach{db.update(it.key,1,"state" to "queued");db.removeVideo(it)} }
     }
   }
+  @Test fun downloadFirstMovesPendingEpisodesToTheFrontOfTheQueue(){
+    Store(ctx,"yoma_anime_local_downloads.db").use{db->
+      fun item(slug:String,n:Int)=payload().put("slug",slug).put("number","$n").put("episode_id",99100+n)
+      try {
+        for((slug,n) in listOf("qa-prio-a" to 1,"qa-prio-a" to 2,"qa-prio-b" to 1,"qa-prio-b" to 2))db.enqueueLocal(item(slug,n))
+        fun key(slug:String,n:Int)=Episode.key(1,slug,"$n","SUB")
+        db.update(key("qa-prio-b",2),1,"state" to "failed","attempts" to 5,"error" to "x")
+        assertEquals(2,db.prioritize(1,listOf(key("qa-prio-b",1),key("qa-prio-b",2))))
+        val order=db.list(1).filter{it.slug.startsWith("qa-prio-")}.map{"${it.slug}:${it.number}"}
+        assertEquals(listOf("qa-prio-b:1","qa-prio-b:2","qa-prio-a:1","qa-prio-a:2"),order)
+        // El que había fallado vuelve a la cola y es el siguiente tras el primero.
+        db.get(key("qa-prio-b",2),1)!!.let{assertEquals("queued",it.state);assertEquals(0,it.attempts);assertEquals("",it.error)}
+        assertEquals(key("qa-prio-b",1),db.next(1)!!.key)
+        assertEquals(key("qa-prio-b",2),db.next(1,setOf(key("qa-prio-b",1)))!!.key)
+        // Un descargado no se mueve.
+        db.update(key("qa-prio-a",2),1,"state" to "done")
+        assertEquals(0,db.prioritize(1,listOf(key("qa-prio-a",2))))
+      } finally { db.list(1).filter{it.slug.startsWith("qa-prio-")}.forEach{db.update(it.key,1,"state" to "queued");db.removeVideo(it)} }
+    }
+  }
   @Test fun localQueuePreferencesDoNotDependOnWebIdentity(){
     val web=Prefs(ctx);val before=web.owner;web.owner=777L
     val local=Prefs(ctx,true);assertEquals(1L,local.owner)

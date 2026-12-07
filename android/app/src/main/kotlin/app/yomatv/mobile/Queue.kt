@@ -85,7 +85,12 @@ open class DownloadWorker(context: Context, params: WorkerParameters) : Worker(c
         setForegroundAsync(getForegroundInfo()).get()
         Store(context, "yoma_anime_local_downloads.db").use { store ->
             store.recover(owner)
-            for (job in store.list(owner).filter { it.state in setOf("queued", "retry") }) {
+            // El siguiente se elige después de cada episodio: así cuenta lo que se haya
+            // puesto primero mientras otro se descargaba.
+            val tried = mutableSetOf<String>()
+            while (true) {
+                val job = store.next(owner, tried) ?: break
+                tried += job.key
                 if (isStopped || prefs.paused || prefs.owner != owner) return Result.success()
                 try {
                     if (!store.claim(job)) continue
