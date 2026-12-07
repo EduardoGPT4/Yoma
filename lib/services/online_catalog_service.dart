@@ -5,6 +5,7 @@ import '../utils/app_failure.dart';
 import 'manga_source_adapter.dart';
 import 'hitomi_service.dart';
 import 'inmanga_service.dart';
+import 'lectormanga_service.dart';
 import 'leercapitulo_service.dart';
 import 'mangadex_service.dart';
 import 'mangalect_service.dart';
@@ -129,6 +130,22 @@ class OnlineCatalogService {
         statusFilter: false,
       ),
     ),
+    'lectormanga': CallbackSourceAdapter(
+      id: 'lectormanga',
+      catalogRequest: (p, n, q) => LectormangaService.fetchCatalogPage(
+        page: p,
+        postsPerPage: n,
+        search: q,
+      ),
+      feedRequest: LectormangaService.fetchUpdated,
+      detailRequest: LectormangaService.fetchMangaDetail,
+      pagesRequest: LectormangaService.fetchChapterPages,
+      capabilities: const SourceCapabilities(
+        feedLabel: 'Novedades',
+        typeFilter: false,
+        statusFilter: false,
+      ),
+    ),
     'hitomi': CallbackSourceAdapter(
       id: 'hitomi',
       catalogRequest: (p, n, q) =>
@@ -166,7 +183,12 @@ class OnlineCatalogService {
     if (['inmanga', 'manhwaweb', 'zonatmo_to', 'zonatmoto'].contains(scheme)) {
       return scheme == 'zonatmoto' ? 'zonatmo_to' : scheme;
     }
-    if (['leercapitulo', 'mangaoni', 'mangalect'].contains(scheme)) {
+    if ([
+      'leercapitulo',
+      'mangaoni',
+      'mangalect',
+      'lectormanga',
+    ].contains(scheme)) {
       return scheme;
     }
     final host = uri.host.toLowerCase();
@@ -185,6 +207,9 @@ class OnlineCatalogService {
       return 'mangaoni';
     }
     if (domain('mangalect.org')) return 'mangalect';
+    if (domain('lector-mangas.lat') || domain('zerocomics.net')) {
+      return 'lectormanga';
+    }
     if ([
       'zonatmo.org',
       'zonatmo.com',
@@ -443,6 +468,7 @@ class OnlineCatalogService {
       ),
       'mangaoni' => MangaOniService.downloadBytes(url, referer: referer),
       'mangalect' => MangaLectService.downloadBytes(url, referer: referer),
+      'lectormanga' => LectormangaService.downloadBytes(url, referer: referer),
       _ => TmoService.downloadBytes(url, referer: referer),
     };
   }

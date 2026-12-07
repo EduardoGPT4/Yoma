@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yomashi/models/content_identity.dart';
 import 'package:yomashi/models/manga_source.dart';
+import 'package:yomashi/services/lectormanga_service.dart';
 import 'package:yomashi/services/leercapitulo_service.dart';
 import 'package:yomashi/services/mal_source_matcher.dart';
 import 'package:yomashi/services/mangalect_service.dart';
@@ -288,6 +289,113 @@ const _lectCascade = '''
 </div>
 ''';
 
+String _lmCard(
+  String slug,
+  String title, {
+  List<String> genres = const ['Romance'],
+  String status = 'Finalizado',
+  int chapters = 151,
+}) =>
+    '''
+<div class="col-md-6 col-12">
+  <div class="d-flex mobile-stats"><div class="text-caption">$chapters Capítulos</div></div>
+  <div class="d-flex rounded card-body">
+    <div class="relative card-cover-wrap">
+      <a href="/comics/$slug" class="card-cover-link" title="$title">
+        <img src="https://api.zerocomics.net/storage/series/portadas/$slug.webp" alt="Portada de $title" class="rounded card-cover-img">
+      </a>
+      <div class="pa-1 absolute-left status-overlay">
+        <a href="/comics?statuses=$status" class="v-chip"><span class="v-chip__content"><span class="v-icon"></span><span>$status</span></span></a>
+      </div>
+    </div>
+    <div class="py-4 card-info">
+      <a href="/comics/$slug" class="mx-4 zs-link d-block text-truncate">$title</a>
+      <div class="px-4 my-1">
+        ${genres.map((g) => '<span class="mr-1"><a href="/comics/genre/${g.toLowerCase()}" class="v-chip"><span class="v-chip__content"><span>$g</span></span></a></span>').join()}
+      </div>
+    </div>
+  </div>
+</div>''';
+
+final _lmCatalog =
+    '''
+<html><body>
+<div class="rankings"><a href="/comics/ranking-fuera-de-la-rejilla">Top</a></div>
+<div class="container" id="directory-results">
+  <div class="row manga-grid">
+    ${_lmCard('la-duquesa-monstruosa', 'La Duquesa Monstruosa &amp; la Princesa', genres: ['Sobrenatural', 'Familia'])}
+    ${_lmCard('la-duquesa-monstruosa', 'Repetida')}
+    ${_lmCard('oculta', 'Oculta', genres: ['Shota'])}
+    ${_lmCard('panico-moral', 'Pánico Moral', status: 'En emisión', chapters: 13)}
+  </div>
+  <nav class="v-pagination"><ul>
+    <li><a href="/comics?page=1" class="v-pagination__item"> 1 </a></li>
+    <li><a href="/comics?page=2" class="v-pagination__item v-pagination__item--active"> 2 </a></li>
+    <li><a href="/comics?page=846" class="v-pagination__item"> 846 </a></li>
+    <li><a href="/comics?page=3" aria-label="Next page" class="v-pagination__navigation">›</a></li>
+  </ul></nav>
+</div>
+</body></html>''';
+
+const _lmNoResults = '''
+<div class="container" id="directory-results">
+  <div class="no-results"><p>No comics found matching your filters.</p></div>
+</div>''';
+
+const _lmFeed = '''<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>Lector manga — Últimos capítulos</title>
+  <link>https://lector-mangas.lat/</link>
+  <item>
+    <title>Pánico Moral — Capítulo 13</title>
+    <link>https://lector-mangas.lat/comics/panico-moral/capitulo-13</link>
+    <description>Una teniente y un joven privilegiado.</description>
+    <enclosure url="https://api.zerocomics.net/storage/series/portadas/panico.webp" type="image/webp" />
+  </item>
+  <item>
+    <title>Pánico Moral — Capítulo 12</title>
+    <link>https://lector-mangas.lat/comics/panico-moral/capitulo-12</link>
+  </item>
+  <item>
+    <title>Sol &amp; Luna — Capítulo 3.5</title>
+    <link>https://lector-mangas.lat/comics/sol-y-luna/capitulo-3.5</link>
+  </item>
+</channel></rss>''';
+
+String _lmDetail({List<String> genres = const ['Sobrenatural', 'Horror']}) =>
+    '''
+<html><head>
+<meta property="og:image" content="https://api.zerocomics.net/storage/series/portadas/og.webp">
+</head><body>
+<img src="https://api.zerocomics.net/storage/series/portadas/duquesa.webp" class="cover-img-fallback">
+<div class="absolute-left pa-4"><a href="/comics?statuses=finalizado" class="v-chip"><span class="v-chip__content"><span class="v-icon"></span><span>Finalizado</span></span></a></div>
+<div class="info-card">
+  <h1 class="v-card__title info-title">La Duquesa Monstruosa</h1>
+  <div class="genre-chips-wrap">
+    ${genres.map((g) => '<a href="/comics/genre/${g.toLowerCase()}" class="v-chip"><span class="v-chip__content"><span>$g</span></span></a>').join()}
+    <a href="/comics/genre/horror" class="v-chip"><span class="v-chip__content"><span>Horror</span></span></a>
+  </div>
+  <section id="info-desc"><h2>Sinopsis</h2><div class="info-desc-text">Una joven   busca a la Duquesa.</div></section>
+</div>
+<div class="row pa-4" id="chapters-list">
+  <div data-chapter-num="10.50"><a href="/comics/la-duquesa-monstruosa/capitulo-10.50">Capítulo 10.5</a></div>
+  <div data-chapter-num="2"><a href="/comics/la-duquesa-monstruosa/capitulo-2">Capítulo 2</a></div>
+  <div data-chapter-num="2"><a href="/comics/la-duquesa-monstruosa/capitulo-2">Capítulo 2</a></div>
+  <div data-chapter-num="0"><a href="/comics/la-duquesa-monstruosa/capitulo-0">Capítulo 0</a></div>
+  <div data-chapter-num="1"><a href="/comics/la-duquesa-monstruosa/capitulo-1">Capítulo 1</a></div>
+</div>
+<footer><a href="/comics/status/manga">Manga</a><a href="/comics/genre/drama">Drama</a></footer>
+</body></html>''';
+
+const _lmChapter = '''
+<a class="lc-tira"><img src="/img/lc-tira-op.webp" class="lc-tira-img"></a>
+<div class="reader-pages flex flex-col w-full" data-adult-gate-content>
+  <div class="reader-page-wrap"><img src="https://media.lector-mangas.lat/capitulos/10606/01M1/page_001.webp" class="reader-page-img"></div>
+  <div class="reader-page-wrap"><img src="data:image/gif;base64,R0lGOD" class="reader-page-img"></div>
+  <div class="reader-page-wrap"><img src="https://media.lector-mangas.lat/capitulos/10606/01M1/page_002.webp" class="reader-page-img"></div>
+  <div class="reader-page-wrap"><img src="https://media.lector-mangas.lat/capitulos/10606/01M1/page_001.webp" class="reader-page-img"></div>
+</div>''';
+
 void main() {
   late HttpServer server;
   late HttpClient raw;
@@ -350,6 +458,20 @@ void main() {
         body = _lectCascade;
       } else if (path == '/lectura/kijin-gentoushou/2/') {
         body = '<div id="cascade-view"></div>';
+      } else if (path == '/comics' && query['search'] == 'nada') {
+        body = _lmNoResults;
+      } else if (path == '/comics') {
+        body = _lmCatalog;
+      } else if (path == '/feed.xml') {
+        body = _lmFeed;
+      } else if (path == '/comics/la-duquesa-monstruosa') {
+        body = _lmDetail();
+      } else if (path == '/comics/oculta') {
+        body = _lmDetail(genres: ['Shota']);
+      } else if (path == '/comics/la-duquesa-monstruosa/capitulo-2') {
+        body = _lmChapter;
+      } else if (path == '/comics/la-duquesa-monstruosa/capitulo-1') {
+        body = '<div class="reader-pages"><p>Texto de novela.</p></div>';
       } else if (path == '/manhwa/see/solo-leveling-ragnarok_1783909089054') {
         body = _manhwaDetail;
       } else {
@@ -716,6 +838,141 @@ void main() {
     });
   });
 
+  group('Lectormanga', () {
+    test('catálogo paginado desde el CDN, sin repetidos ni excluidas', () async {
+      final page = await OnlineCatalogService.fetchCatalogPageForSource(
+        'lectormanga',
+        page: 2,
+      );
+      expect(hosts.single, 'cdn.zerocomics.net');
+      expect(requested.single.path, '/comics');
+      expect(requested.single.queryParameters, {'page': '2'});
+      expect(page.items.map((item) => item.title), [
+        'La Duquesa Monstruosa & la Princesa',
+        'Pánico Moral',
+      ]);
+      final first = page.items.first;
+      expect(
+        first.url,
+        'https://lector-mangas.lat/comics/la-duquesa-monstruosa',
+      );
+      expect(
+        first.coverUrl,
+        'https://api.zerocomics.net/storage/series/portadas/la-duquesa-monstruosa.webp',
+      );
+      expect(first.genres, ['Sobrenatural', 'Familia']);
+      expect(first.status, 'Finalizado');
+      expect(first.chapterCount, 151);
+      expect(page.items.last.status, 'Publicándose');
+      expect(page.items.last.chapterCount, 13);
+      expect(page.totalPages, 846);
+      expect(page.hasNext, isTrue);
+    });
+
+    test('búsqueda con y sin resultados', () async {
+      final empty = await LectormangaService.fetchCatalogPage(search: ' nada ');
+      expect(requested.single.queryParameters, {'page': '1', 'search': 'nada'});
+      expect(empty.items, isEmpty);
+      expect(empty.hasNext, isFalse);
+
+      requested.clear();
+      final blocked = await LectormangaService.fetchCatalogPage(
+        search: 'shota',
+      );
+      expect(requested, isEmpty);
+      expect(blocked.items, isEmpty);
+
+      expect(
+        () => LectormangaService.parseCatalog('<html><title>x</title></html>'),
+        throwsA(isA<AppFailure>()),
+      );
+    });
+
+    test('novedades desde el RSS, una vez por obra', () async {
+      final feed = await OnlineCatalogService.adapter('lectormanga').feed();
+      expect(requested.single.path, '/feed.xml');
+      expect(feed.map((item) => item.title), ['Pánico Moral', 'Sol & Luna']);
+      expect(feed.first.url, 'https://lector-mangas.lat/comics/panico-moral');
+      expect(feed.first.coverUrl, endsWith('/portadas/panico.webp'));
+      expect(feed.first.description, 'Una teniente y un joven privilegiado.');
+      expect(feed.last.url, 'https://lector-mangas.lat/comics/sol-y-luna');
+    });
+
+    test('ficha con todos los capítulos en orden ascendente', () async {
+      final detail = await OnlineCatalogService.fetchMangaDetail(
+        'https://lector-mangas.lat/comics/la-duquesa-monstruosa/capitulo-2',
+      );
+      expect(requested.single.path, '/comics/la-duquesa-monstruosa');
+      expect(
+        detail.url,
+        'https://lector-mangas.lat/comics/la-duquesa-monstruosa',
+      );
+      expect(detail.title, 'La Duquesa Monstruosa');
+      expect(detail.status, 'Finalizado');
+      expect(detail.genres, ['Sobrenatural', 'Horror']);
+      expect(detail.description, 'Una joven busca a la Duquesa.');
+      expect(detail.coverUrl, endsWith('/portadas/duquesa.webp'));
+      expect(detail.chapters.map((c) => c.number), ['0', '1', '2', '10.5']);
+      expect(
+        detail.chapters.last.path,
+        'https://lector-mangas.lat/comics/la-duquesa-monstruosa/capitulo-10.5',
+      );
+      expect(detail.chapters.last.title, 'Capítulo 10.5');
+      expect(detail.hasMoreChapters, isFalse);
+      expect(MyAnimeListService.chapterNumber(detail.chapters[2]), 2);
+    });
+
+    test('una ficha excluida no se abre', () async {
+      await expectLater(
+        LectormangaService.fetchMangaDetail(
+          'https://lector-mangas.lat/comics/oculta',
+        ),
+        throwsA(isA<AppFailure>()),
+      );
+    });
+
+    test('páginas del lector', () async {
+      final pages = await OnlineCatalogService.fetchChapterPages(
+        'https://lector-mangas.lat/comics/la-duquesa-monstruosa/capitulo-02',
+      );
+      expect(requested.single.path, '/comics/la-duquesa-monstruosa/capitulo-2');
+      expect(pages, [
+        'https://media.lector-mangas.lat/capitulos/10606/01M1/page_001.webp',
+        'https://media.lector-mangas.lat/capitulos/10606/01M1/page_002.webp',
+      ]);
+      await expectLater(
+        LectormangaService.fetchChapterPages(
+          'https://lector-mangas.lat/comics/la-duquesa-monstruosa/capitulo-1',
+        ),
+        throwsA(isA<AppFailure>()),
+      );
+    });
+
+    test('referencias y números de capítulo', () {
+      expect(LectormangaService.chapterNumber('007'), '7');
+      expect(LectormangaService.chapterNumber('10.50'), '10.5');
+      expect(LectormangaService.chapterNumber('0'), '0');
+      expect(LectormangaService.chapterNumber('extra'), isNull);
+      expect(
+        LectormangaService.mangaUrl(
+          'https://www.lector-mangas.lat/comics/jinx/',
+        ),
+        'https://lector-mangas.lat/comics/jinx',
+      );
+      expect(LectormangaService.mangaUrl('/comics/genre/sobrenatural'), isNull);
+      expect(LectormangaService.mangaUrl('/comics/status'), isNull);
+      expect(
+        LectormangaService.mangaUrl('https://mangalect.org/comics/jinx'),
+        isNull,
+      );
+      expect(
+        LectormangaService.chapterUrl('/comics/jinx/capitulo-007'),
+        'https://lector-mangas.lat/comics/jinx/capitulo-7',
+      );
+      expect(LectormangaService.chapterUrl('/comics/jinx/capitulo-x'), isNull);
+    });
+  });
+
   group('Integración con el resto de la app', () {
     test('las referencias se atribuyen a su fuente', () {
       const refs = {
@@ -731,6 +988,11 @@ void main() {
         'https://mangalect.org/info/sanda/': 'mangalect',
         'https://images.mangalect.org/file/leermangaesp/mangas/1/a.webp':
             'mangalect',
+        'https://lector-mangas.lat/comics/jinx': 'lectormanga',
+        'https://media.lector-mangas.lat/capitulos/1/a/page_001.webp':
+            'lectormanga',
+        'https://api.zerocomics.net/storage/series/portadas/a.webp':
+            'lectormanga',
       };
       refs.forEach(
         (ref, id) => expect(OnlineCatalogService.sourceIdForRef(ref), id),
@@ -745,7 +1007,12 @@ void main() {
     });
 
     test('aparecen en Fuentes, en la búsqueda global y en Mangas MAL', () {
-      for (final id in ['leercapitulo', 'mangaoni', 'mangalect']) {
+      for (final id in [
+        'leercapitulo',
+        'mangaoni',
+        'mangalect',
+        'lectormanga',
+      ]) {
         expect(MangaSources.all.map((source) => source.id), contains(id));
         expect(MangaSources.byId(id).id, id);
         expect(MangaSources.shortLabel(id), MangaSources.byId(id).name);

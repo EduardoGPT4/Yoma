@@ -91,6 +91,7 @@ void main() {
           'leercapitulo',
           'mangaoni',
           'mangalect',
+          'lectormanga',
         ]),
       );
     });

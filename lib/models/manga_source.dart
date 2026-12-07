@@ -98,6 +98,14 @@ class MangaSources {
       languageLabel: 'Español',
       icon: Icons.import_contacts_rounded,
     ),
+    MangaSource(
+      id: 'lectormanga',
+      name: 'Lectormanga',
+      subtitle: 'Catálogo en español (lector-mangas.lat)',
+      kind: MangaSourceKind.scraping,
+      languageLabel: 'Español',
+      icon: Icons.chrome_reader_mode_rounded,
+    ),
   ];
 
   /// No forma parte de [all]: el apartado +18 no es una fuente del catálogo normal.
@@ -130,6 +138,8 @@ class MangaSources {
         return 'MangaOni';
       case 'mangalect':
         return 'MangaLect';
+      case 'lectormanga':
+        return 'Lectormanga';
       case 'hitomi':
         return 'Hitomi.la';
       default:
@@ -160,6 +170,8 @@ class MangaSources {
         return const Color(0xFFEF5350); // rojo
       case 'mangalect':
         return const Color(0xFFD4E157); // lima
+      case 'lectormanga':
+        return const Color(0xFF7986CB); // índigo
       case 'hitomi':
         return const Color(0xFFF48FB1); // rosa
       default:

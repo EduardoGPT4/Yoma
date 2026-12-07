@@ -15,7 +15,7 @@ class OnlineMangaSummary {
   final String? type;
   final String? status;
 
-  /// Fuente del resultado (`lectortmo`, `mangadex`, `inmanga`, `manhwaweb`, `leercapitulo`, `mangaoni`, `mangalect`...).
+  /// Fuente del resultado (`lectortmo`, `mangadex`, `inmanga`, `manhwaweb`, `leercapitulo`, `mangaoni`, `mangalect`, `lectormanga`...).
   final String? sourceId;
 
   const OnlineMangaSummary({
