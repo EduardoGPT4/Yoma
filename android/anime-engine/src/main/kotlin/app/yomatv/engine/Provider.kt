@@ -20,7 +20,8 @@ object Provider {
         // Parse source data only. Never execute provider scripts or advertising.
         val patterns = listOf(
             Regex("player\\.src\\s*\\(\\s*\\{[\\s\\S]{0,1500}?\\bsrc\\s*:\\s*([\"'])(.*?)\\1"),
-            Regex("<source[^>]+src=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+            // Reproductor actual (desde 2026-12): <video src="…"> dentro de <video-player>.
+            Regex("<(?:source|video)\\b[^>]*?\\ssrc=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
         )
         for ((index, regex) in patterns.withIndex()) {
             for (match in regex.findAll(html)) {

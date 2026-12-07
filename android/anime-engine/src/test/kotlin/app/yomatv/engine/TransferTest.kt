@@ -102,6 +102,10 @@ class TransferTest {
     @Test fun providerSourceUsesOnlyMp4UploadCdn() {
         assertEquals("https://a3.mp4upload.com/a/video.mp4",Provider.video("player.src({type:'video/mp4',src:'https://a3.mp4upload.com/a/video.mp4'});"))
         expectFailure {Provider.video("player.src({src:'https://evil.example/video.mp4'});")}
+        // Reproductor de diciembre de 2026: el MP4 va en <video src>, con puerto 183 y póster aparte.
+        assertEquals("https://a3.mp4upload.com:183/d/abc/video.mp4",Provider.video("""<video-player id="m4p"><media-container class="m4v" data-code="x"><video data-src="https://evil.example/video.mp4" src="https://a3.mp4upload.com:183/d/abc/video.mp4" poster="https://a3.mp4upload.com/i/1.jpg" preload="metadata" playsinline></video></media-container></video-player>"""))
+        assertEquals("https://a1.mp4upload.com/b/video.mp4",Provider.video("<video controls><source type=\"video/mp4\" src=\"https://a1.mp4upload.com/b/video.mp4\"></video>"))
+        expectFailure {Provider.video("<video src=\"https://evil.example/video.mp4\"></video>")}
     }
     @Test fun urlsRejectUserInfoPortsFragmentsAndLookalikeDomains() {
         for(url in listOf("https://mp4upload.com.evil.example/video.mp4","https://evil.example@mp4upload.com/video.mp4","http://a3.mp4upload.com/video.mp4","https://a3.mp4upload.com:444/video.mp4","https://a3.mp4upload.com/video.mp4#x"))assertFalse(url,Provider.allowed(url,"video"))
