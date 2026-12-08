@@ -73,7 +73,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: pwsh -File tools/verify_android.ps1 -Device emulator-5554 -Mode debug
+          # Después, las pruebas nativas de la cola de descargas de anime (Store), con
+          # el paquete aislado de QA (YOMASHI_QA=true en base64).
+          script: |
+            pwsh -File tools/verify_android.ps1 -Device emulator-5554 -Mode debug
+            cd android && chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest -Pdart-defines=WU9NQVNISV9RQT10cnVl -Pandroid.testInstrumentationRunnerArguments.class=app.yomatv.mobile.LocalAnimeStoreTest
       - uses: actions/upload-artifact@v7
         if: always()
         with:

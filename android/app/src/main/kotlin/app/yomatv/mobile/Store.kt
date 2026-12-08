@@ -115,7 +115,7 @@ class Store(private val context: Context, private val databaseName: String = "yo
     }
     fun list(owner: Long): List<Episode> = read("owner=?", arrayOf(owner.toString()))
     /** Siguiente episodio que toca descargar: el primero de la cola (por `added`) en
-     *  espera o por reintentar, sin repetir los ya intentados en esta pasada. */
+     *  espera o por reintentar, sin los de [skip]. */
     fun next(owner: Long, skip: Set<String> = emptySet()): Episode? =
         read("owner=? AND state IN ('queued','retry')", arrayOf(owner.toString())).firstOrNull { it.key !in skip }
     /** Pone [keys], en ese orden, delante de toda la cola. `added` es la posición en la

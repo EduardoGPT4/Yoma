@@ -166,6 +166,32 @@ class AnimeDownload {
   bool get ready => state == 'done' && file.isNotEmpty;
 }
 
+/// Descargas agrupadas por anime en el orden en que se van a bajar: primero el
+/// anime del episodio que se descarga ahora, después por su primer episodio en
+/// espera y, al final, los que no tienen nada en espera, por su primera fila.
+/// [items] llega en el orden de la cola de Android.
+List<List<AnimeDownload>> groupAnimeDownloads(List<AnimeDownload> items) {
+  final groups = <String, List<AnimeDownload>>{};
+  final rank = <String, (int, int)>{};
+  for (final (index, d) in items.indexed) {
+    groups.putIfAbsent(d.slug, () => []).add(d);
+    final (int, int) mine = switch (d.state) {
+      'downloading' || 'verifying' => (0, index),
+      'queued' || 'retry' => (1, index),
+      _ => (2, index),
+    };
+    final best = rank[d.slug];
+    if (best == null || mine.$1 < best.$1) rank[d.slug] = mine;
+  }
+  final order = groups.keys.toList()
+    ..sort((a, b) {
+      final (ta, ia) = rank[a]!;
+      final (tb, ib) = rank[b]!;
+      return ta != tb ? ta.compareTo(tb) : ia.compareTo(ib);
+    });
+  return [for (final slug in order) groups[slug]!];
+}
+
 class AnimeServer {
   final String language, server, embed;
   final bool supported;

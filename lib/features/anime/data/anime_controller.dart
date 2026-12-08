@@ -889,6 +889,12 @@ class AnimeController extends ChangeNotifier {
     await refreshDownloads();
   }
 
+  /// Si [d] puede adelantarse en la cola: no está descargado, ni en plena
+  /// descarga, ni marcado como completo (aunque falte su archivo: Android no lo
+  /// mueve; se vuelve a pedir desde la ficha).
+  static bool canPrioritize(AnimeDownload d) =>
+      !{'done', 'removed', 'downloading', 'verifying'}.contains(d.state);
+
   /// Pone los pendientes de [items], en ese orden, delante de la cola de
   /// descargas; los pausados o con error vuelven a la cola. El episodio que
   /// ya se está descargando termina antes.
@@ -896,8 +902,7 @@ class AnimeController extends ChangeNotifier {
   Future<String?> prioritizeDownloads(Iterable<AnimeDownload> items) async {
     final keys = [
       for (final d in items)
-        if (!d.ready && d.state != 'downloading' && d.state != 'verifying')
-          d.key,
+        if (canPrioritize(d)) d.key,
     ];
     if (keys.isEmpty) return null;
     final busy = downloads.any(

@@ -86,11 +86,17 @@ open class DownloadWorker(context: Context, params: WorkerParameters) : Worker(c
         Store(context, "yoma_anime_local_downloads.db").use { store ->
             store.recover(owner)
             // El siguiente se elige después de cada episodio: así cuenta lo que se haya
-            // puesto primero mientras otro se descargaba.
-            val tried = mutableSetOf<String>()
+            // puesto primero mientras otro se descargaba. Un episodio que falló o se
+            // pausó en esta pasada y se vuelve a poner en la cola (prioridad, reintentar)
+            // se toma de nuevo; el tope solo evita dar vueltas sin fin a uno mismo.
+            val picks = mutableMapOf<String, Int>()
+            // Un episodio con un fallo reintentable no frena la cola: se aparta hasta la
+            // próxima pasada (con espera) y se sigue con el siguiente. Si el fallo es de
+            // la conexión o del espacio, o fallan dos seguidos, se espera ya.
+            val later = mutableSetOf<String>(); var failedInARow = 0
             while (true) {
-                val job = store.next(owner, tried) ?: break
-                tried += job.key
+                val job = store.next(owner, later + picks.filterValues { it >= 3 }.keys) ?: break
+                picks[job.key] = (picks[job.key] ?: 0) + 1
                 if (isStopped || prefs.paused || prefs.owner != owner) return Result.success()
                 try {
                     if (!store.claim(job)) continue
@@ -100,6 +106,7 @@ open class DownloadWorker(context: Context, params: WorkerParameters) : Worker(c
                         if (job.total > 0 && existing.length() != job.total) throw ProviderChanged("El archivo final cambió. Elimínalo explícitamente antes de descargar otra copia.")
                         val (duration, hash) = verify(existing)
                         store.update(job.key, owner, "state" to "done", "bytes" to existing.length(), "total" to existing.length(), "duration" to duration, "hash" to hash, "speed" to 0.0)
+                        failedInARow = 0
                         continue
                     }
                     val page = "https://animeav1.com/media/${job.slug}/${job.number}"
@@ -131,6 +138,7 @@ open class DownloadWorker(context: Context, params: WorkerParameters) : Worker(c
                     if (!moveFile(partial, target)) throw IOException("No se pudo guardar el video verificado.")
                     store.update(job.key, owner, "state" to "done", "bytes" to result.bytes, "total" to result.total, "duration" to duration,
                         "hash" to hash, "attempts" to 0, "error" to "", "speed" to 0.0)
+                    failedInARow = 0
                     Notices.result(context, "Capítulo ${job.number} descargado", job.title, job.key.hashCode())
                 } catch (_: TransferStopped) {
                     if (store.get(job.key, owner)?.state != "paused") store.update(job.key, owner, "state" to "queued", "speed" to 0.0)
@@ -146,10 +154,16 @@ open class DownloadWorker(context: Context, params: WorkerParameters) : Worker(c
                         else -> "No se completó el capítulo. Comprueba conexión, espacio y disponibilidad del servidor."
                     }
                     store.update(job.key, owner, "state" to if (retry) "retry" else "failed", "attempts" to attempts, "error" to message, "speed" to 0.0)
-                    if (retry) return Result.retry()
+                    if (retry) {
+                        val general = error is java.net.UnknownHostException || error is java.net.ConnectException ||
+                            error is IOException && error.message.orEmpty().startsWith("No hay espacio")
+                        if (general || ++failedInARow >= 2) return Result.retry()
+                        later += job.key; continue
+                    }
                     Notices.result(context, "No se descargó el capítulo ${job.number}", message, job.key.hashCode())
                 } finally { transfer = null }
             }
+            if (later.isNotEmpty()) return Result.retry()
         }
         return Result.success()
     }

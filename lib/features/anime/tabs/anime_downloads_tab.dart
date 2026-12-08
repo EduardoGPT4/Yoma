@@ -18,11 +18,16 @@ Future<void> _prioritizeDownloads(
   }
 }
 
-/// Episodios que aún pueden adelantarse en la cola (ni descargados ni en
-/// plena descarga).
-List<AnimeDownload> _waiting(Iterable<AnimeDownload> items) => [
+/// Episodios que aún pueden adelantarse en la cola. Para todo un anime
+/// ([wholeAnime]) no se cuentan los que pausaste a propósito.
+List<AnimeDownload> _waiting(
+  Iterable<AnimeDownload> items, {
+  bool wholeAnime = false,
+}) => [
   for (final d in items)
-    if (!d.ready && d.state != 'downloading' && d.state != 'verifying') d,
+    if (AnimeController.canPrioritize(d) &&
+        !(wholeAnime && d.state == 'paused'))
+      d,
 ];
 
 int _byNumber(AnimeDownload a, AnimeDownload b) =>
@@ -64,6 +69,7 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
         )
         .toList();
     final used = all.fold<int>(0, (n, d) => n + d.bytes);
+    final next = _nextSlug(all);
     return RefreshIndicator(
       onRefresh: app.refreshDownloads,
       child: ListView(
@@ -203,21 +209,11 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
             const AnimeMessage(
               'Descarga episodios desde una ficha o el reproductor para verlos aquí.',
             ),
-          for (final group in _groups(jobs))
-            _group(context, group, next: _nextSlug(all)),
+          for (final group in groupAnimeDownloads(jobs))
+            _group(context, group, next: next),
         ],
       ),
     );
-  }
-
-  /// Episodios agrupados por anime, en el orden de la cola (así se guardan
-  /// también en el teléfono: una carpeta por anime).
-  List<List<AnimeDownload>> _groups(List<AnimeDownload> jobs) {
-    final groups = <String, List<AnimeDownload>>{};
-    for (final d in jobs) {
-      groups.putIfAbsent(d.slug, () => []).add(d);
-    }
-    return groups.values.toList();
   }
 
   /// Anime del episodio que se descarga ahora o que va primero en la cola.
@@ -313,13 +309,14 @@ class _AnimeDownloadsState extends State<_AnimeDownloads> {
                     ],
                   ),
                 ),
-                if (first.slug != next && _waiting(items).isNotEmpty)
+                if (first.slug != next &&
+                    _waiting(items, wholeAnime: true).isNotEmpty)
                   IconButton(
                     tooltip: 'Descargar primero',
                     onPressed: () => _prioritizeDownloads(
                       context,
                       widget.app,
-                      _waiting(items)..sort(_byNumber),
+                      _waiting(items, wholeAnime: true)..sort(_byNumber),
                     ),
                     icon: const Icon(Icons.vertical_align_top_rounded),
                   ),
@@ -460,7 +457,7 @@ class _AnimeDownloadedPageState extends State<_AnimeDownloadedPage> {
       final ready = items.where((d) => d.ready).toList()..sort(_byNumber);
       // La lista ya llega en el orden de la cola.
       final active = items.where((d) => !d.ready).toList();
-      final waiting = _waiting(active);
+      final waiting = _waiting(active, wholeAnime: true);
       final bytes = items.fold<int>(0, (n, d) => n + d.bytes);
       return Scaffold(
         appBar: AppBar(

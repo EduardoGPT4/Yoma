@@ -292,6 +292,20 @@ void main() {
       await app.prioritizeDownloads([app.downloads.firstWhere((d) => d.ready)]),
       isNull,
     );
+    // Marcado como completo pero sin archivo: Android no lo mueve, así que
+    // tampoco se ofrece ni se anuncia.
+    queue.items.add({
+      'key': 'dos:3:SUB',
+      'slug': 'dos',
+      'number': '3',
+      'state': 'done',
+      'file': '',
+    });
+    await app.refreshDownloads();
+    final missing = app.downloads.firstWhere((d) => d.key == 'dos:3:SUB');
+    expect(missing.ready, isFalse);
+    expect(AnimeController.canPrioritize(missing), isFalse);
+    expect(await app.prioritizeDownloads([missing]), isNull);
   });
 
   group('episodios vistos', () {
