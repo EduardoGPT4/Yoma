@@ -216,7 +216,13 @@ class AnimeController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> initialize() async {
+  /// Original y Nexus comparten este controlador: cambiar de interfaz monta
+  /// otra pantalla que vuelve a pedir la inicialización, y debe hacerse una
+  /// sola vez (si no, se duplicarían escuchas y sincronizaciones).
+  Future<void> initialize() => _initializing ??= _initialize();
+  Future<void>? _initializing;
+
+  Future<void> _initialize() async {
     try {
       final rows = await store.library();
       for (final row in rows) {

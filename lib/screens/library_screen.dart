@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../data/library_store.dart';
 import '../models/content_identity.dart';
 import '../models/library_entry.dart';
 import '../models/manga_source.dart';
@@ -9,11 +8,11 @@ import '../providers/chapter_read_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/hitomi_service.dart';
+import '../services/manga_library_metadata.dart';
 import '../services/online_catalog_service.dart';
 import '../services/myanimelist_service.dart';
 import 'myanimelist_screen.dart';
 import '../utils/network_errors.dart';
-import '../utils/preferences.dart';
 import '../utils/time_format.dart';
 import '../utils/title_sanitizer.dart';
 import '../widgets/contextual_tip.dart';
@@ -22,8 +21,7 @@ import '../widgets/home_content_layout.dart';
 import '../widgets/manga_card.dart';
 import '../widgets/search_bar_field.dart';
 import 'offline_library_screen.dart';
-import 'online_manga_detail_screen.dart';
-import 'reader_screen.dart';
+import 'manga_open.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -77,34 +75,12 @@ class _LibraryScreenState extends State<LibraryScreen>
   Future<void> _metadata() async {
     final gen = ++_generation;
     try {
-      final links = await PreferencesService.getMangaSourceLinks();
-      final updates = await (await LibraryStore.ensureInitialized())
-          .readRecords('favorite_updates');
-      final service = MyAnimeListService.shared;
-      final auth = await service.client.credentials.load();
-      final owner = (auth?['profile'] as Map?)?['id'];
-      final store = await LibraryStore.ensureInitialized();
-      final mappings = {
-        for (final row in await store.readRecords('mal_links')) row['id']: row,
-      };
-      final statuses = <String, String>{};
-      for (final row in await store.readRecords('mal_sync')) {
-        final mapping = mappings[row['id']];
-        if (auth?['connected'] == true &&
-            owner != null &&
-            row['owner'] == owner &&
-            mapping?['owner'] == owner &&
-            row['version'] == mapping?['version'] &&
-            row['status'] is String) {
-          statuses[ContentIdentity.canonical(row['id'] as String)] =
-              row['status'] as String;
-        }
-      }
+      final metadata = await MangaLibraryMetadata.load();
       if (mounted && gen == _generation) {
         setState(() {
-          _statuses = statuses;
-          _links = links;
-          _updates = updates;
+          _statuses = metadata.statuses;
+          _links = metadata.links;
+          _updates = metadata.updates;
           _error = null;
         });
       }
@@ -127,63 +103,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (_opening != null) return;
     setState(() => _opening = entry.key);
     try {
-      final library = context.read<LibraryProvider>();
-      final local = entry.local;
-      final remoteResume =
-          entry.progress != null &&
-          ContentIdentity.isRemote(entry.key) &&
-          (resume || local != null) &&
-          (local == null ||
-              !local.chapters.any(
-                (c) =>
-                    ContentIdentity.canonical(c.sourceUrl ?? c.path) ==
-                    ContentIdentity.canonical(entry.progress!.chapterPath),
-              ));
-      if (local != null && !remoteResume) {
-        final position = library.resumePosition(local);
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ReaderScreen(
-              manga: local,
-              initialChapterIndex: position.chapterIndex,
-              initialPageIndex: position.pageIndex,
-            ),
-          ),
-        );
-      } else if (remoteResume) {
-        final progress = entry.progress!;
-        var detail = await OnlineCatalogService.fetchMangaDetail(entry.key);
-        detail = await OnlineCatalogService.resolveChapter(
-          detail,
-          progress.chapterPath,
-        );
-        final index = detail.chapters.indexWhere(
-          (c) =>
-              ContentIdentity.canonical(c.path) ==
-              ContentIdentity.canonical(progress.chapterPath),
-        );
-        if (!mounted) return;
-        if (index < 0) {
-          throw StateError(
-            'El capítulo guardado ya no está disponible en esta fuente.',
-          );
-        }
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ReaderScreen(
-              manga: detail.toOfflineManga(),
-              initialChapterIndex: index,
-              initialPageIndex: progress.pageIndex,
-            ),
-          ),
-        );
-      } else {
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => OnlineMangaDetailScreen(mangaUrl: entry.key),
-          ),
-        );
-      }
+      await openLibraryEntry(context, entry, resume: resume);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(

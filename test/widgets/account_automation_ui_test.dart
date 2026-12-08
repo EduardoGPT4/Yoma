@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yomashi/data/app_database.dart';
 import 'package:yomashi/data/library_store.dart';
+import 'package:yomashi/interfaces/interface_preferences.dart';
 import 'package:yomashi/screens/automation_screen.dart';
 import 'package:yomashi/screens/myanimelist_screen.dart';
 import 'package:yomashi/screens/profile_screen.dart';
@@ -218,6 +219,7 @@ void main() {
           ChangeNotifierProvider<DownloadQueueProvider>.value(value: downloads),
           ChangeNotifierProvider<ReaderSettingsProvider>.value(value: settings),
           ChangeNotifierProvider<DensityProvider>.value(value: density),
+          ChangeNotifierProvider(create: (_) => InterfacePreferences()),
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
@@ -245,11 +247,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Densidad'));
     await tester.ensureVisible(find.text('Cómoda'));
+    // El selector de interfaz va antes: se redibuja antes de tocar.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cómoda'));
     await tester.pumpAndSettle();
     expect(density.density, UiDensity.comfortable);
-    await tester.ensureVisible(
+    // El buscador queda fuera de la lista perezosa: se vuelve arriba.
+    await tester.scrollUntilVisible(
       find.widgetWithText(TextFormField, 'Buscar ajustes'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     await tester.enterText(

@@ -21,8 +21,11 @@ import 'services/yoma_storage_migration.dart';
 import 'services/mal_reading_sync.dart';
 import 'services/mal_auto_link.dart';
 import 'services/myanimelist_service.dart';
-import 'home/yoma_shell.dart';
 import 'design/yoma_tokens.dart';
+import 'interfaces/interface_host.dart';
+import 'interfaces/interface_preferences.dart';
+import 'interfaces/nexus/design/nexus_theme.dart';
+import 'interfaces/nexus/design/nexus_tokens.dart';
 import 'services/download_notification_service.dart';
 import 'services/background_downloads.dart';
 import 'models/ui_density.dart';
@@ -81,7 +84,10 @@ Future<void> main() async {
       await WidgetsBinding.instance.endOfFrame;
     },
   );
-  runApp(const MangaReaderApp());
+  // La interfaz elegida se lee antes del primer cuadro: así no se ve Original
+  // un instante cuando se eligió Nexus.
+  final interface = await InterfacePreferences.restore();
+  runApp(MangaReaderApp(interface: interface));
   unawaited(_prepareMaintenance());
 }
 
@@ -98,7 +104,9 @@ Future<void> _prepareMaintenance() async {
 }
 
 class MangaReaderApp extends StatelessWidget {
-  const MangaReaderApp({super.key});
+  /// Interfaz ya leída en [main]; sin ella se lee al montar la app.
+  final InterfacePreferences? interface;
+  const MangaReaderApp({super.key, this.interface});
 
   /// Clave del Navigator de [MaterialApp]. Necesaria para diálogos globales
   /// (onboarding) que no pueden usar el context de un ancestro de MaterialApp.
@@ -109,6 +117,9 @@ class MangaReaderApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => interface ?? (InterfacePreferences()..load()),
+        ),
         ChangeNotifierProvider(create: (_) => ThemeAccentProvider()..load()),
         ChangeNotifierProvider(create: (_) => DensityProvider()..load()),
         ChangeNotifierProvider(create: (_) => SourceProvider()..load()),
@@ -119,20 +130,27 @@ class MangaReaderApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()..load()),
         ChangeNotifierProvider(create: (_) => ChapterReadProvider()..load()),
       ],
-      child: Consumer2<ThemeAccentProvider, DensityProvider>(
-        builder: (context, accent, density, _) {
-          final theme = buildYomashiTheme(
-            accent.primary,
-            density.density == UiDensity.comfortable
-                ? AppMetrics.comfortable
-                : AppMetrics.compact,
-          );
-          return _AppLifecycleHost(
-            theme: theme,
-            colorScheme: theme.colorScheme,
-          );
-        },
-      ),
+      child:
+          Consumer3<ThemeAccentProvider, DensityProvider, InterfacePreferences>(
+            builder: (context, accent, density, interface, _) {
+              final metrics = density.density == UiDensity.comfortable
+                  ? AppMetrics.comfortable
+                  : AppMetrics.compact;
+              // Nexus tiene su propio tema (neutro en lo compartido; cada
+              // universo pone su acento). Original no cambia.
+              final theme = interface.style == InterfaceStyle.nexus
+                  ? buildNexusTheme(
+                      NexusColors.neutral,
+                      NexusPalette.of(interface.nexusTheme),
+                      metrics,
+                    )
+                  : buildYomashiTheme(accent.primary, metrics);
+              return _AppLifecycleHost(
+                theme: theme,
+                colorScheme: theme.colorScheme,
+              );
+            },
+          ),
     );
   }
 }
@@ -313,7 +331,7 @@ class _AppLifecycleHostState extends State<_AppLifecycleHost>
           ],
         );
       },
-      home: const YomaShell(),
+      home: const InterfaceHost(),
     );
   }
 }

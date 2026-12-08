@@ -90,47 +90,15 @@ class NativeAnimeScreenState extends State<NativeAnimeScreen>
 
   /// La web integrada pide reproducir, descargar o elegir episodios: se
   /// usan el reproductor, la cola local y la ficha de Flutter.
-  Future<void> openFromWeb(AnimeWebRequest request) async {
-    if (request.action == 'episodes') {
-      _detail(request.slug);
-      return;
-    }
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final detail = await app.detail(request.slug);
-      final episode = detail.episodes
-          .where((e) => e.id == request.episodeId)
-          .firstOrNull;
-      if (episode == null) {
-        throw 'El episodio ya no aparece en el listado. Actualízalo e '
-            'inténtalo de nuevo.';
-      }
-      if (!mounted) return;
-      if (request.action == 'play') {
-        _play(detail, episode);
-        return;
-      }
-      final outcome = await app.enqueue(
-        detail.anime,
-        episode,
-        request.language,
-      );
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            AnimeController.downloadNotice([outcome], paused: app.paused),
-          ),
-          action: SnackBarAction(label: 'Ver', onPressed: showDownloads),
-        ),
-      );
-    } catch (e) {
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text('No se pudo abrir el episodio. ${animeErrorText(e)}'),
-        ),
-      );
-    }
-  }
+  Future<void> openFromWeb(AnimeWebRequest request) => handleAnimeWebRequest(
+    app,
+    request,
+    messenger: ScaffoldMessenger.maybeOf(context),
+    isMounted: () => mounted,
+    detail: _detail,
+    play: _play,
+    showDownloads: showDownloads,
+  );
 
   /// Vuelve a la pestaña Descargas de YomaTV.
   void showDownloads() {
@@ -174,29 +142,12 @@ class NativeAnimeScreenState extends State<NativeAnimeScreen>
     ),
   );
 
-  Future<void> _autoLink(String slug, MalAnimeEntry mal) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      if (await app.autoLinkMal(slug, mal)) {
-        messenger?.showSnackBar(
-          SnackBar(
-            content: Text(
-              'Vinculado con MyAnimeList: ${mal.title}. '
-              'Los episodios vistos se sincronizarán.',
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            'No se pudo vincular con MyAnimeList. ${animeErrorText(e)}',
-          ),
-        ),
-      );
-    }
-  }
+  Future<void> _autoLink(String slug, MalAnimeEntry mal) => autoLinkAnimeMal(
+    app,
+    slug,
+    mal,
+    messenger: ScaffoldMessenger.maybeOf(context),
+  );
 
   void _play(AnimeDetail detail, AnimeEpisode episode) =>
       _navigator.currentState!.push(
@@ -392,6 +343,129 @@ class _AnimeMain extends StatelessWidget {
           ],
         ),
       ),
+    ),
+  );
+}
+
+/// Lo que pide la web integrada de YomaTV (reproducir, descargar o elegir
+/// episodios), resuelto con el reproductor, la cola local y la ficha nativos.
+/// Lo usan YomaTV (Original) y Nexus.
+Future<void> handleAnimeWebRequest(
+  AnimeController app,
+  AnimeWebRequest request, {
+  required ScaffoldMessengerState? messenger,
+  required bool Function() isMounted,
+  required void Function(String slug) detail,
+  required void Function(AnimeDetail, AnimeEpisode) play,
+  required VoidCallback showDownloads,
+}) async {
+  if (request.action == 'episodes') {
+    detail(request.slug);
+    return;
+  }
+  try {
+    final found = await app.detail(request.slug);
+    final episode = found.episodes
+        .where((e) => e.id == request.episodeId)
+        .firstOrNull;
+    if (episode == null) {
+      throw 'El episodio ya no aparece en el listado. Actualízalo e '
+          'inténtalo de nuevo.';
+    }
+    if (!isMounted()) return;
+    if (request.action == 'play') {
+      play(found, episode);
+      return;
+    }
+    final outcome = await app.enqueue(found.anime, episode, request.language);
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          AnimeController.downloadNotice([outcome], paused: app.paused),
+        ),
+        action: SnackBarAction(label: 'Ver', onPressed: showDownloads),
+      ),
+    );
+  } catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('No se pudo abrir el episodio. ${animeErrorText(e)}'),
+      ),
+    );
+  }
+}
+
+/// Al empezar a ver un anime abierto desde MyAnimeList se vincula para
+/// sincronizar los episodios vistos, y se avisa del resultado.
+Future<void> autoLinkAnimeMal(
+  AnimeController app,
+  String slug,
+  MalAnimeEntry mal, {
+  required ScaffoldMessengerState? messenger,
+}) async {
+  try {
+    if (await app.autoLinkMal(slug, mal)) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Vinculado con MyAnimeList: ${mal.title}. '
+            'Los episodios vistos se sincronizarán.',
+          ),
+        ),
+      );
+    }
+  } catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          'No se pudo vincular con MyAnimeList. ${animeErrorText(e)}',
+        ),
+      ),
+    );
+  }
+}
+
+/// Catálogo de YomaTV (búsqueda y filtros) para otras interfaces: mismo
+/// estado y misma lógica que la pestaña Explorar de YomaTV.
+class AnimeCatalogView extends StatelessWidget {
+  final AnimeController app;
+  final ValueChanged<String> detail;
+  const AnimeCatalogView({super.key, required this.app, required this.detail});
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: app,
+    builder: (context, _) => _AnimeCatalog(app: app, detail: detail),
+  );
+}
+
+/// Ajustes y accesos de YomaTV (reproducción, historial, caché, web) para
+/// otras interfaces: la misma pestaña «Más» de YomaTV.
+class AnimeMoreView extends StatelessWidget {
+  final AnimeController app;
+  final ValueChanged<String> detail;
+  final void Function(AnimeDetail, AnimeEpisode) play;
+  final VoidCallback web, home, mal;
+  const AnimeMoreView({
+    super.key,
+    required this.app,
+    required this.detail,
+    required this.play,
+    required this.web,
+    required this.home,
+    required this.mal,
+  });
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: app,
+    builder: (context, _) => _AnimeMore(
+      app: app,
+      detail: detail,
+      play: play,
+      web: web,
+      home: home,
+      mal: mal,
     ),
   );
 }

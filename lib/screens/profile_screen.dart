@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 import '../design/yoma_tokens.dart';
+import '../interfaces/interface_style_picker.dart';
 import '../providers/reader_settings_provider.dart';
 import '../providers/source_provider.dart';
 import 'dart:async';
@@ -575,7 +576,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ![
                   'descargas wifi wi-fi hilos velocidad destino red',
                   'biblioteca carpetas archivos importar cbz zip historial estadisticas automatizacion copias almacenamiento cache',
-                  'apariencia densidad color acento tema compacta comoda',
+                  'apariencia densidad color acento tema compacta comoda interfaz estilo original nexus',
                   'lector brillo imagen zoom direccion orientacion paginas controles volumen pantalla webtoon continuo doble portada margenes recortar ancho alto ajuste transicion velocidad numero toque navegacion',
                   'avanzados exportar importar copia seguridad diagnostico',
                   'acerca version',
@@ -859,10 +860,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           if (widget.settingsMode &&
-              _matches('apariencia densidad color acento tema compacta comoda'))
+              _matches(
+                'apariencia densidad color acento tema compacta comoda interfaz estilo original nexus',
+              ))
             _SettingsCard(
               title: 'Apariencia',
               children: [
+                const ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.dashboard_customize_outlined, size: 20),
+                  title: Text('Estilo de interfaz'),
+                ),
+                const InterfaceStylePicker(),
+                const SizedBox(height: 12),
                 const ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,

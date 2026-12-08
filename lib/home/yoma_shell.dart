@@ -13,7 +13,11 @@ import 'selector_intro.dart';
 /// Each experience owns a Navigator so a reader route survives section changes.
 class YomaShell extends StatefulWidget {
   final AnimeController? animeController;
-  const YomaShell({super.key, this.animeController});
+
+  /// Controlador de YomaTV compartido con otras interfaces. Se pide solo al
+  /// abrir Anime, igual que cuando YomaTV crea el suyo.
+  final AnimeController Function()? animeControllerOf;
+  const YomaShell({super.key, this.animeController, this.animeControllerOf});
   @override
   State<YomaShell> createState() => _YomaShellState();
 }
@@ -110,7 +114,9 @@ class _YomaShellState extends State<YomaShell> {
                 NativeAnimeScreen(
                   key: _anime,
                   navigatorObservers: [_animePages],
-                  controller: widget.animeController,
+                  controller:
+                      widget.animeController ??
+                      widget.animeControllerOf?.call(),
                   active: _section == 2,
                   home: () => _select(0),
                 )
