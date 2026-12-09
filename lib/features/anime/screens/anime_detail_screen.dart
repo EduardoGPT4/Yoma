@@ -60,33 +60,14 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
   }
 
   Future<void> _queue(AnimeDetail detail, List<AnimeEpisode> episodes) async {
-    try {
-      final outcomes = <String>[];
-      for (final ep in episodes) {
-        outcomes.add(
-          await widget.controller.enqueue(detail.anime, ep, _language),
-        );
-      }
-      if (mounted) {
-        setState(_selected.clear);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AnimeController.downloadNotice(
-                outcomes,
-                paused: widget.controller.paused,
-              ),
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(animeErrorText(e))));
-      }
-    }
+    final queued = await enqueueAnimeEpisodes(
+      widget.controller,
+      detail,
+      episodes,
+      _language,
+      ScaffoldMessenger.of(context),
+    );
+    if (queued && mounted) setState(_selected.clear);
   }
 
   @override
@@ -230,7 +211,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      _MalLinkTile(
+                      AnimeMalLinkTile(
                         controller: app,
                         slug: anime.slug,
                         openMal: widget.openMal,
@@ -539,20 +520,21 @@ class _SimilarAnimeState extends State<_SimilarAnime> {
 }
 
 /// Con qué entrada de MyAnimeList está vinculado el anime, y quitarlo.
-class _MalLinkTile extends StatefulWidget {
+class AnimeMalLinkTile extends StatefulWidget {
   final AnimeController controller;
   final String slug;
   final VoidCallback? openMal;
-  const _MalLinkTile({
+  const AnimeMalLinkTile({
+    super.key,
     required this.controller,
     required this.slug,
     this.openMal,
   });
   @override
-  State<_MalLinkTile> createState() => _MalLinkTileState();
+  State<AnimeMalLinkTile> createState() => _AnimeMalLinkTileState();
 }
 
-class _MalLinkTileState extends State<_MalLinkTile> {
+class _AnimeMalLinkTileState extends State<AnimeMalLinkTile> {
   Map<String, dynamic>? _link;
   bool _connected = false, _loaded = false, _busy = false;
 
@@ -648,5 +630,33 @@ class _MalLinkTileState extends State<_MalLinkTile> {
               ),
       ),
     );
+  }
+}
+
+/// Pone [episodes] en la cola de descargas y lo avisa en [messenger].
+/// Devuelve si se pudo encolar. La usan la ficha de Original y la de Nexus.
+Future<bool> enqueueAnimeEpisodes(
+  AnimeController app,
+  AnimeDetail detail,
+  List<AnimeEpisode> episodes,
+  String language,
+  ScaffoldMessengerState messenger,
+) async {
+  try {
+    final outcomes = <String>[];
+    for (final episode in episodes) {
+      outcomes.add(await app.enqueue(detail.anime, episode, language));
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          AnimeController.downloadNotice(outcomes, paused: app.paused),
+        ),
+      ),
+    );
+    return true;
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(animeErrorText(e))));
+    return false;
   }
 }

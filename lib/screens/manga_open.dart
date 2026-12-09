@@ -12,10 +12,13 @@ import 'reader_screen.dart';
 /// la fuente) o, si no hay lectura, su ficha. La usan la Biblioteca de
 /// YomaShi y Nexus. Los errores se propagan para que cada pantalla los
 /// muestre a su manera.
+///
+/// [detailPage] cambia la ficha que se abre (Nexus tiene la suya).
 Future<void> openLibraryEntry(
   BuildContext context,
   LibraryEntry entry, {
   bool resume = false,
+  Widget Function(String url)? detailPage,
 }) async {
   final navigator = Navigator.of(context);
   final library = context.read<LibraryProvider>();
@@ -71,7 +74,9 @@ Future<void> openLibraryEntry(
   } else {
     await navigator.push(
       MaterialPageRoute(
-        builder: (_) => OnlineMangaDetailScreen(mangaUrl: entry.key),
+        builder: (_) =>
+            detailPage?.call(entry.key) ??
+            OnlineMangaDetailScreen(mangaUrl: entry.key),
       ),
     );
   }

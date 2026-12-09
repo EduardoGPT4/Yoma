@@ -2,8 +2,6 @@ import '../providers/favorites_provider.dart';
 import '../design/yoma_tokens.dart';
 import '../widgets/mal_sync_status.dart';
 import '../widgets/contextual_tip.dart';
-import '../data/download_storage.dart';
-import '../services/download_events.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,19 +9,11 @@ import 'package:provider/provider.dart';
 
 import '../models/online_manga.dart';
 import '../providers/chapter_read_provider.dart';
-import '../providers/download_queue_provider.dart';
 import '../providers/library_provider.dart';
-import '../services/online_catalog_service.dart';
-import '../services/mal_reading_sync.dart';
-import '../services/mal_auto_link.dart';
-import '../services/myanimelist_service.dart';
 import '../utils/network_errors.dart';
-import '../models/content_identity.dart';
-import '../models/reading_progress.dart';
-import '../utils/title_sanitizer.dart';
 
 import '../widgets/cached_thumbnail.dart';
-import 'reader_screen.dart';
+import 'manga_detail_logic.dart';
 import 'myanimelist_screen.dart';
 
 part 'online_manga_detail_widgets.dart';
@@ -43,432 +33,17 @@ class OnlineMangaDetailScreen extends StatefulWidget {
       _OnlineMangaDetailScreenState();
 }
 
-class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
-  late Future<OnlineMangaDetail> _detailFuture;
-  StreamSubscription<String>? _downloadEvents;
-  Map<String, String> _downloadStates = {};
+class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen>
+    with MangaDetailLogic<OnlineMangaDetailScreen> {
   bool _descriptionExpanded = false;
-  bool _loadingMoreChapters = false;
   bool _selectMode = false;
   final Set<int> _selectedChapters = <int>{};
 
   @override
-  void initState() {
-    super.initState();
-    _detailFuture = OnlineCatalogService.fetchMangaDetail(
-      widget.mangaUrl,
-      sourceId: widget.sourceId,
-    );
-    _detailFuture.then((detail) {
-      if (mounted) unawaited(_refreshDownloadStates(detail));
-      _applyMalReading(detail);
-    }, onError: (Object _) {});
-    _downloadEvents = DownloadEvents.completedFolders.listen((_) {
-      _detailFuture.then((detail) {
-        if (mounted) unawaited(_refreshDownloadStates(detail));
-      }, onError: (Object _) {});
-    });
-  }
+  String get mangaUrl => widget.mangaUrl;
 
   @override
-  void dispose() {
-    unawaited(_downloadEvents?.cancel());
-    super.dispose();
-  }
-
-  /// Los capítulos que MyAnimeList ya tiene leídos se marcan como leídos.
-  void _applyMalReading(OnlineMangaDetail detail) {
-    if (!mounted) return;
-    final reads = context.read<ChapterReadProvider>();
-    final manga = detail.toOfflineManga();
-    unawaited(
-      MalReadingSync.shared
-          .apply(manga, detail.chapters, reads)
-          .catchError((Object error) {
-            debugPrint('MAL → YomaShi: $error');
-            return 0;
-          })
-          // Si no está en tu lista de MAL, se busca en todo MAL y se
-          // vincula solo con una coincidencia exacta de nombre.
-          .then((_) => MalAutoLink.shared.run([manga]))
-          .catchError((Object error) {
-            debugPrint('MAL vínculo automático: $error');
-            return 0;
-          }),
-    );
-  }
-
-  Future<void> _refreshDownloadStates(OnlineMangaDetail detail) async {
-    final root = context.read<DownloadQueueProvider>().downloadRoot;
-    if (root == null) return;
-    try {
-      final states = await DownloadStorage().chapterStates(root, detail);
-      if (mounted) setState(() => _downloadStates = states);
-    } catch (error) {
-      debugPrint('Estado de descarga: $error');
-    }
-  }
-
-  Future<void> _toggleChapterRead(OnlineMangaDetail detail, int index) async {
-    final chapter = detail.chapters[index];
-    final reads = context.read<ChapterReadProvider>();
-    final wasRead = reads.isRead(chapter.path);
-    await MyAnimeListService.shared
-        .registerManga(detail.toOfflineManga(), chapters: [chapter])
-        .catchError((_) {});
-    if (!mounted) return;
-    await reads.toggle(chapter.path);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            wasRead
-                ? 'Capítulo marcado como no leído'
-                : 'Capítulo marcado como leído',
-          ),
-          action: SnackBarAction(
-            label: 'Deshacer',
-            onPressed: () {
-              if (wasRead) {
-                unawaited(reads.markRead(chapter.path));
-              } else {
-                unawaited(reads.markUnread(chapter.path));
-              }
-            },
-          ),
-        ),
-      );
-  }
-
-  Future<void> _loadMoreChapters(
-    OnlineMangaDetail detail, {
-    bool all = false,
-  }) async {
-    if (_loadingMoreChapters) return;
-    setState(() => _loadingMoreChapters = true);
-    try {
-      final next = all
-          ? await OnlineCatalogService.completeDetail(detail)
-          : await OnlineCatalogService.loadMoreChapters(detail);
-      if (mounted) {
-        setState(() {
-          _detailFuture = Future.value(next);
-        });
-      }
-      _applyMalReading(next);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(NetworkErrors.friendly(error))));
-      }
-    } finally {
-      if (mounted) setState(() => _loadingMoreChapters = false);
-    }
-  }
-
-  Future<void> _downloadOptions(OnlineMangaDetail detail) async {
-    if (detail.hasMoreChapters) {
-      await _loadMoreChapters(detail, all: true);
-      detail = await _detailFuture;
-      if (detail.hasMoreChapters || !mounted) return;
-    }
-    final read = context.read<ChapterReadProvider>();
-    final library = context.read<LibraryProvider>();
-    final downloader = context.read<DownloadQueueProvider>();
-    try {
-      await _ensureDownloadRoot(downloader, library);
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(NetworkErrors.friendly(error))));
-      }
-      return;
-    }
-    await _refreshDownloadStates(detail);
-    if (!mounted) return;
-    final option = await showModalBottomSheet<String>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final item in <(String, String)>[
-              ('missing', 'Solo capítulos faltantes'),
-              ('unread', 'Solo no leídos'),
-              ('next', 'Siguientes N capítulos'),
-              ('range', 'Elegir rango'),
-              ('all', 'Todos los capítulos'),
-            ])
-              ListTile(
-                title: Text(item.$2),
-                onTap: () => Navigator.pop(sheetContext, item.$1),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (option == null || !mounted) return;
-    var selected = {for (var i = 0; i < detail.chapters.length; i++) i};
-    if (option == 'missing') {
-      selected.removeWhere(
-        (i) => _downloadStates[detail.chapters[i].path] == 'Descargado',
-      );
-    }
-    if (option == 'unread') {
-      selected.removeWhere((i) => read.isRead(detail.chapters[i].path));
-    }
-    if (option == 'range' || option == 'next') {
-      final from = TextEditingController(
-        text: option == 'next'
-            ? (_continueChapterIndex(detail, library) + 1).toString()
-            : '1',
-      );
-      final to = TextEditingController(
-        text: option == 'next' ? '10' : detail.chapters.length.toString(),
-      );
-      final range = await showDialog<(int, int)>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            option == 'next' ? 'Siguientes capítulos' : 'Rango de capítulos',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: from,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Desde (posición en la lista)',
-                ),
-              ),
-              TextField(
-                controller: to,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: option == 'next'
-                      ? 'Cantidad'
-                      : 'Hasta (posición en la lista)',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, (
-                int.tryParse(from.text) ?? 0,
-                int.tryParse(to.text) ?? 0,
-              )),
-              child: const Text('Descargar'),
-            ),
-          ],
-        ),
-      );
-      from.dispose();
-      to.dispose();
-      if (range == null) return;
-      final last = option == 'next' ? range.$1 + range.$2 - 1 : range.$2;
-      if (range.$1 < 1 ||
-          last < range.$1 ||
-          range.$1 > detail.chapters.length) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Rango inválido.')));
-        }
-        return;
-      }
-      selected = {
-        for (
-          var i = range.$1 - 1;
-          i < last.clamp(0, detail.chapters.length);
-          i++
-        )
-          i,
-      };
-    }
-    if (selected.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No hay capítulos pendientes para esa selección.'),
-          ),
-        );
-      }
-      return;
-    }
-    if (mounted) await _downloadManga(detail, chapterIndexes: selected);
-  }
-
-  Future<void> _ensureDownloadRoot(
-    DownloadQueueProvider downloader,
-    LibraryProvider library,
-  ) async {
-    if (downloader.downloadFolderPath == null) {
-      final selected = await downloader.chooseDownloadRoot();
-      if (!selected || downloader.downloadFolderPath == null) {
-        throw StateError('Carpeta de descargas no configurada.');
-      }
-      await library.addLibraryPath(downloader.downloadFolderPath!);
-    }
-  }
-
-  Future<void> _downloadManga(
-    OnlineMangaDetail detail, {
-    Set<int>? chapterIndexes,
-  }) async {
-    final downloader = context.read<DownloadQueueProvider>();
-    final library = context.read<LibraryProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
-    try {
-      await _ensureDownloadRoot(downloader, library);
-      await downloader.enqueueManga(detail, chapterIndexes: chapterIndexes);
-
-      if (mounted) {
-        final count = chapterIndexes?.length ?? detail.chapters.length;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              chapterIndexes == null
-                  ? 'Manga agregado a la cola de descargas.'
-                  : '$count capítulo(s) agregados a la cola.',
-            ),
-          ),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(NetworkErrors.friendly(error))),
-        );
-      }
-    }
-  }
-
-  void _openReader(
-    OnlineMangaDetail detail,
-    int chapterIndex, {
-    int pageIndex = 0,
-  }) {
-    final manga = detail.toOfflineManga();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ReaderScreen(
-          manga: manga,
-          initialChapterIndex: chapterIndex,
-          initialPageIndex: pageIndex,
-          openedFromDetail: true,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _resumeReader(
-    OnlineMangaDetail detail,
-    String path,
-    int page,
-  ) async {
-    if (_loadingMoreChapters) return;
-    setState(() => _loadingMoreChapters = true);
-    try {
-      final next = await OnlineCatalogService.resolveChapter(detail, path);
-      if (!mounted) return;
-      setState(() {
-        _detailFuture = Future.value(next);
-      });
-      _applyMalReading(next);
-      _openReader(
-        next,
-        next.chapters.indexWhere((c) => c.path == path),
-        pageIndex: page,
-      );
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(NetworkErrors.friendly(error))));
-      }
-    } finally {
-      if (mounted) setState(() => _loadingMoreChapters = false);
-    }
-  }
-
-  /// Progreso de esta obra, o del mismo título leído en otra fuente o en
-  /// una descarga.
-  ReadingProgress? _progressOf(
-    OnlineMangaDetail detail,
-    LibraryProvider library,
-  ) => library.progressFor(detail.url, detail.title);
-
-  int _progressChapterIndex(OnlineMangaDetail detail, ReadingProgress p) =>
-      LibraryProvider.chapterIndexFor(p, [
-        for (final chapter in detail.chapters)
-          (ref: chapter.path, title: chapter.title),
-      ]);
-
-  int _continueChapterIndex(OnlineMangaDetail detail, LibraryProvider library) {
-    final progress = _progressOf(detail, library);
-    if (progress == null) return 0;
-    final index = _progressChapterIndex(detail, progress);
-    return index < 0 ? 0 : index;
-  }
-
-  int _continuePageIndex(OnlineMangaDetail detail, LibraryProvider library) {
-    final progress = _progressOf(detail, library);
-    return progress?.pageIndex ?? 0;
-  }
-
-  /// Retoma un progreso guardado en otra fuente: busca el capítulo con el
-  /// mismo número, cargando más capítulos si aún no aparece.
-  Future<void> _resumeFromOtherSource(
-    OnlineMangaDetail detail,
-    ReadingProgress progress,
-  ) async {
-    if (_loadingMoreChapters) return;
-    setState(() => _loadingMoreChapters = true);
-    try {
-      var next = detail;
-      var index = _progressChapterIndex(next, progress);
-      while (index < 0 && next.hasMoreChapters) {
-        next = await OnlineCatalogService.loadMoreChapters(next);
-        index = _progressChapterIndex(next, progress);
-      }
-      if (!mounted) return;
-      if (!identical(next, detail)) {
-        setState(() => _detailFuture = Future.value(next));
-        _applyMalReading(next);
-      }
-      if (index < 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Esta fuente no tiene ${TitleSanitizer.chapterLabel(progress.chapterTitle)}; se abre el primero.',
-            ),
-          ),
-        );
-        _openReader(next, 0);
-      } else {
-        _openReader(next, index, pageIndex: progress.pageIndex);
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(NetworkErrors.friendly(error))));
-      }
-    } finally {
-      if (mounted) setState(() => _loadingMoreChapters = false);
-    }
-  }
+  String? get sourceId => widget.sourceId;
 
   @override
   Widget build(BuildContext context) {
@@ -476,7 +51,7 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
 
     return Scaffold(
       body: FutureBuilder<OnlineMangaDetail>(
-        future: _detailFuture,
+        future: detailFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const _DetailLoadingView();
@@ -485,14 +60,7 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
           if (snapshot.hasError) {
             return _DetailErrorView(
               message: NetworkErrors.friendly(snapshot.error!),
-              onRetry: () {
-                setState(() {
-                  _detailFuture = OnlineCatalogService.fetchMangaDetail(
-                    widget.mangaUrl,
-                    sourceId: widget.sourceId,
-                  );
-                });
-              },
+              onRetry: retryDetail,
             );
           }
 
@@ -503,16 +71,11 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
 
           final library = context.watch<LibraryProvider>();
           final chapterRead = context.watch<ChapterReadProvider>();
-          final progress = _progressOf(detail, library);
-          final sameSource =
-              progress != null &&
-              ContentIdentity.canonical(progress.mangaPath) ==
-                  ContentIdentity.canonical(detail.url);
+          final progress = progressOf(detail, library);
           final currentIndex = progress == null
               ? -1
-              : _progressChapterIndex(detail, progress);
+              : progressChapterIndex(detail, progress);
 
-          final continuePage = _continuePageIndex(detail, library);
           final description =
               detail.description ?? 'Sin descripción disponible.';
           final canExpandDescription = description.length > 220;
@@ -641,27 +204,11 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                       _ActionRow(
                         onRead: detail.chapters.isEmpty
                             ? null
-                            : () {
-                                if (progress != null && sameSource) {
-                                  unawaited(
-                                    _resumeReader(
-                                      detail,
-                                      progress.chapterPath,
-                                      continuePage,
-                                    ),
-                                  );
-                                } else if (progress != null) {
-                                  unawaited(
-                                    _resumeFromOtherSource(detail, progress),
-                                  );
-                                } else {
-                                  _openReader(detail, 0);
-                                }
-                              },
+                            : () => readNow(detail),
                         onDownload: () {
                           if (_selectMode && _selectedChapters.isNotEmpty) {
                             unawaited(
-                              _downloadManga(
+                              downloadManga(
                                 detail,
                                 chapterIndexes: Set<int>.from(
                                   _selectedChapters,
@@ -669,7 +216,7 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                               ),
                             );
                           } else if (!_selectMode) {
-                            unawaited(_downloadOptions(detail));
+                            unawaited(downloadOptions(detail));
                           }
                         },
                         readLabel: progress != null
@@ -769,7 +316,7 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                             'Lista parcial: ${detail.chapters.length} capítulos cargados. Puedes cargar más abajo.',
                           ),
                         ),
-                      if (_loadingMoreChapters) const LinearProgressIndicator(),
+                      if (loadingMoreChapters) const LinearProgressIndicator(),
                       const SizedBox(height: 18),
                       _SectionHeader(
                         icon: Icons.subject_rounded,
@@ -948,7 +495,7 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                             isRead && chapterRead.isFromMal(chapter.path),
                         selected: _selectMode ? selected : null,
                         pageLabel:
-                            _downloadStates[chapter.path] ??
+                            downloadStates[chapter.path] ??
                             (isCurrent && progress != null
                                 ? 'Pág. ${progress.pageIndex + 1}'
                                 : null),
@@ -963,12 +510,12 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                             });
                             return;
                           }
-                          _openReader(detail, index);
+                          openReader(detail, index);
                         },
                         onLongPress: () =>
-                            unawaited(_toggleChapterRead(detail, index)),
+                            unawaited(toggleChapterRead(detail, index)),
                         onToggleRead: () =>
-                            unawaited(_toggleChapterRead(detail, index)),
+                            unawaited(toggleChapterRead(detail, index)),
                       );
                     },
                   ),
@@ -978,12 +525,12 @@ class _OnlineMangaDetailScreenState extends State<OnlineMangaDetailScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: FilledButton.icon(
-                      onPressed: _loadingMoreChapters
+                      onPressed: loadingMoreChapters
                           ? null
-                          : () => _loadMoreChapters(detail),
+                          : () => loadMoreChapters(detail),
                       icon: const Icon(Icons.expand_more),
                       label: Text(
-                        _loadingMoreChapters
+                        loadingMoreChapters
                             ? 'Cargando capítulos…'
                             : 'Cargar más capítulos',
                       ),

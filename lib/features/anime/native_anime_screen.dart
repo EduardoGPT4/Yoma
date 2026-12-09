@@ -425,20 +425,6 @@ Future<void> autoLinkAnimeMal(
   }
 }
 
-/// Catálogo de YomaTV (búsqueda y filtros) para otras interfaces: mismo
-/// estado y misma lógica que la pestaña Explorar de YomaTV.
-class AnimeCatalogView extends StatelessWidget {
-  final AnimeController app;
-  final ValueChanged<String> detail;
-  const AnimeCatalogView({super.key, required this.app, required this.detail});
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: app,
-    builder: (context, _) => _AnimeCatalog(app: app, detail: detail),
-  );
-}
-
 /// Ajustes y accesos de YomaTV (reproducción, historial, caché, web) para
 /// otras interfaces: la misma pestaña «Más» de YomaTV.
 class AnimeMoreView extends StatelessWidget {

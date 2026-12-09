@@ -9,15 +9,16 @@ import '../../features/anime/data/anime_mal_client.dart';
 import '../../features/anime/data/local_anime_downloads.dart';
 import '../../features/anime/models/anime_models.dart';
 import '../../features/anime/native_anime_screen.dart';
-import '../../features/anime/screens/anime_detail_screen.dart';
 import '../../features/anime/screens/anime_mal_screen.dart';
 import '../../features/anime/screens/anime_player_screen.dart';
 import '../../features/anime/screens/anime_schedule_screen.dart';
 import '../../models/library_entry.dart';
 import '../../screens/history_screen.dart';
 import '../../screens/manga_open.dart';
-import '../../screens/online_manga_detail_screen.dart';
 import '../../utils/network_errors.dart';
+import '../interface_preferences.dart';
+import 'anime/nexus_anime_detail.dart';
+import 'manga/nexus_manga_detail.dart';
 import 'nexus_shell.dart';
 
 /// Navegación de anime dentro de Nexus. Abre las mismas pantallas que
@@ -41,15 +42,30 @@ class NexusAnimeRoutes {
     );
   }
 
-  Future<void> _push(Widget page) =>
-      navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+  /// Rutas sobre un Navigator concreto del shell (p. ej. desde un aviso).
+  factory NexusAnimeRoutes.on(
+    NexusShellState shell,
+    NavigatorState navigator,
+  ) => NexusAnimeRoutes._(
+    shell.anime,
+    navigator,
+    ScaffoldMessenger.maybeOf(navigator.context),
+    shell,
+  );
+
+  Future<void> _push(Widget page) => navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          NexusUniverseTheme(universe: NexusUniverse.anime, child: page),
+    ),
+  );
 
   /// Con [mal], la ficha viene de MyAnimeList: al empezar a ver ese anime se
   /// vincula para sincronizar los episodios vistos.
   void detail(String slug, {MalAnimeEntry? mal}) => unawaited(
     _push(
-      AnimeDetailScreen(
-        controller: app,
+      NexusAnimeDetail(
+        app: app,
         slug: slug,
         play: mal == null
             ? play
@@ -61,9 +77,9 @@ class NexusAnimeRoutes {
                 }
                 play(found, episode);
               },
-        openSeason: detail,
-        openWeb: web,
-        openMal: myAnimeList,
+        open: detail,
+        web: web,
+        myAnimeList: myAnimeList,
       ),
     ),
   );
@@ -161,7 +177,15 @@ abstract final class NexusMangaRoutes {
   }) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      await openLibraryEntry(context, entry, resume: resume);
+      await openLibraryEntry(
+        context,
+        entry,
+        resume: resume,
+        detailPage: (url) => NexusUniverseTheme(
+          universe: NexusUniverse.manga,
+          child: NexusMangaDetail(mangaUrl: url),
+        ),
+      );
     } catch (error) {
       messenger?.showSnackBar(
         SnackBar(content: Text(NetworkErrors.friendly(error))),
@@ -169,17 +193,28 @@ abstract final class NexusMangaRoutes {
     }
   }
 
-  static void detail(BuildContext context, String url) => unawaited(
-    Navigator.of(context).push(
+  static void detail(BuildContext context, String url) =>
+      detailOn(Navigator.of(context), url);
+
+  static void detailOn(NavigatorState navigator, String url) => unawaited(
+    navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => OnlineMangaDetailScreen(mangaUrl: url),
+        builder: (_) => NexusUniverseTheme(
+          universe: NexusUniverse.manga,
+          child: NexusMangaDetail(mangaUrl: url),
+        ),
       ),
     ),
   );
 
   static void history(BuildContext context) => unawaited(
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const HistoryScreen())),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const NexusUniverseTheme(
+          universe: NexusUniverse.manga,
+          child: HistoryScreen(),
+        ),
+      ),
+    ),
   );
 }

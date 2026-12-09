@@ -1,8 +1,5 @@
-import 'package:path/path.dart' as p;
 import '../design/yoma_tokens.dart';
 import '../interfaces/interface_style_picker.dart';
-import '../providers/reader_settings_provider.dart';
-import '../providers/source_provider.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -11,16 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/chapter_read_provider.dart';
 import '../providers/download_queue_provider.dart';
-import '../providers/favorites_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/profile_provider.dart';
 import '../models/ui_density.dart';
 import '../providers/density_provider.dart';
 import '../providers/theme_accent_provider.dart';
 import '../utils/archive_import.dart';
-import '../utils/backup_service.dart';
 import '../utils/permissions.dart';
 import '../widgets/download_settings_panel.dart';
 import '../widgets/home_content_layout.dart';
@@ -32,8 +26,7 @@ import 'stats_screen.dart';
 import 'storage_screen.dart';
 import 'automation_screen.dart';
 import 'myanimelist_screen.dart';
-import 'dart:convert';
-import '../services/diagnostics.dart';
+import 'backup_actions.dart';
 import '../utils/app_failure.dart';
 import '../utils/network_errors.dart';
 
@@ -284,114 +277,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       );
-    }
-  }
-
-  Future<void> _exportBackup() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final file = await BackupService.exportToFile();
-      final saved = await FilePicker.platform.saveFile(
-        dialogTitle: 'Guardar backup',
-        fileName: p.basename(file.path),
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        bytes: await file.readAsBytes(),
-      );
-      if (mounted && saved != null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Backup guardado en $saved')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('No se pudo exportar: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _importBackup() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final library = context.read<LibraryProvider>();
-    final favorites = context.read<FavoritesProvider>();
-    final chapters = context.read<ChapterReadProvider>();
-    final reader = context.read<ReaderSettingsProvider>();
-    final source = context.read<SourceProvider>();
-    final accent = context.read<ThemeAccentProvider>();
-    final density = context.read<DensityProvider>();
-    final profile = context.read<ProfileProvider>();
-    try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-      final path = picked?.files.single.path;
-      if (path == null) return;
-      final preview = await BackupService.preview(File(path));
-      if (!mounted) return;
-      final merge = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Restaurar backup'),
-          content: Text(preview.summary),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Reemplazar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Combinar'),
-            ),
-          ],
-        ),
-      );
-      if (merge == null) return;
-      final message = await BackupService.importFromFile(
-        File(path),
-        merge: merge,
-      );
-      await Future.wait([
-        library.load(),
-        favorites.load(),
-        chapters.load(),
-        reader.load(),
-        source.load(),
-        accent.load(),
-        density.load(),
-        profile.load(),
-      ]);
-      if (mounted) messenger.showSnackBar(SnackBar(content: Text(message)));
-    } catch (error) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('No se pudo restaurar: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _exportDiagnostics() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final content = await Diagnostics.export();
-      await FilePicker.platform.saveFile(
-        dialogTitle: 'Guardar diagnóstico',
-        fileName: 'yomashi_diagnostics.json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        bytes: utf8.encode(content),
-      );
-    } catch (error) {
-      if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(error.toString())));
-      }
     }
   }
 
@@ -928,21 +813,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   leading: const Icon(Icons.upload_file_outlined),
                   title: const Text('Exportar copia de seguridad'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => unawaited(_exportBackup()),
+                  onTap: () => unawaited(exportBackupFile(context)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.download_for_offline_outlined),
                   title: const Text('Importar copia de seguridad'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => unawaited(_importBackup()),
+                  onTap: () => unawaited(importBackupFile(context)),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.bug_report_outlined),
                   title: const Text('Exportar diagnóstico'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => unawaited(_exportDiagnostics()),
+                  onTap: () => unawaited(exportDiagnosticsFile(context)),
                 ),
               ],
             ),

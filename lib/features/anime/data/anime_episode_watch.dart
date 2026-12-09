@@ -46,16 +46,24 @@ class AnimeEpisodeWatch {
   static Future<void> remember(LibraryStore store, AnimeDetail detail) async {
     final slug = detail.anime.slug;
     if (slug.isEmpty || detail.episodes.isEmpty) return;
-    final known = animeInt(
-      animeMap(await store.getRecord(namespace, slug))['count'],
-    );
+    final row = animeMap(await store.getRecord(namespace, slug));
+    final known = animeInt(row['count']);
     final current = count(detail);
     if (current <= known) return;
     await store.putRecord(namespace, slug, {
+      ...row,
       'count': current,
       'checkedAt': DateTime.now().millisecondsSinceEpoch,
     });
   }
+
+  /// Último aviso de episodios nuevos de cada anime revisado. Cuáles se
+  /// leyeron lo lleva quien los muestra (el centro de avisos de Nexus).
+  static Future<List<Map<String, dynamic>>> pending(LibraryStore store) async =>
+      [
+        for (final row in await store.readRecords(namespace))
+          if (row['news'] is Map) animeMap(row['news']),
+      ];
 
   /// Animes a revisar: slug → título.
   Future<Map<String, String>> _targets() async {
@@ -91,19 +99,31 @@ class AnimeEpisodeWatch {
         await cache.putCache('detail:${target.key}', data);
         final row = animeMap(await store.getRecord(namespace, target.key));
         final current = count(detail);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        NewEpisodes? news;
         if (row.isNotEmpty && current > animeInt(row['count'])) {
-          found.add(
-            NewEpisodes(
-              target.key,
-              detail.anime.title.isEmpty ? target.value : detail.anime.title,
-              detail.episodes.last.number,
-              current - animeInt(row['count']),
-            ),
+          news = NewEpisodes(
+            target.key,
+            detail.anime.title.isEmpty ? target.value : detail.anime.title,
+            detail.episodes.last.number,
+            current - animeInt(row['count']),
           );
+          found.add(news);
         }
+        // El último aviso se conserva para el centro de avisos de Nexus.
         await store.putRecord(namespace, target.key, {
           'count': current,
-          'checkedAt': DateTime.now().millisecondsSinceEpoch,
+          'checkedAt': now,
+          if (news != null)
+            'news': {
+              'slug': news.slug,
+              'title': news.title,
+              'latest': news.latest,
+              'added': news.added,
+              'foundAt': now,
+            }
+          else if (row['news'] is Map)
+            'news': row['news'],
         });
       } catch (_) {
         // Un anime que no responde no impide revisar los demás.

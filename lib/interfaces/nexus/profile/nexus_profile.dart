@@ -6,27 +6,22 @@ import 'package:provider/provider.dart';
 import '../../../features/anime/data/anime_controller.dart';
 import '../../../features/anime/data/local_anime_downloads.dart';
 import '../../../features/anime/models/anime_models.dart';
-import '../../../models/ui_density.dart';
 import '../../../providers/chapter_read_provider.dart';
-import '../../../providers/density_provider.dart';
 import '../../../providers/favorites_provider.dart';
 import '../../../providers/library_provider.dart';
 import '../../../providers/profile_provider.dart';
 import '../../../screens/myanimelist_screen.dart';
-import '../../../screens/profile_screen.dart';
 import '../../../services/manga_library_metadata.dart';
 import '../../../services/myanimelist_service.dart';
 import '../../../utils/network_errors.dart';
 import '../../../utils/time_format.dart';
-import '../../../widgets/home_content_layout.dart';
 import '../../../widgets/profile_avatar.dart';
-import '../../interface_preferences.dart';
-import '../../interface_style_picker.dart';
 import '../design/nexus_components.dart';
 import '../design/nexus_tokens.dart';
 import '../manga/nexus_manga_home.dart' show nexusIsAdult;
 import '../nexus_routes.dart';
 import '../nexus_shell.dart';
+import '../settings/nexus_settings.dart';
 import '../../../models/library_entry.dart';
 
 /// Actividad de un día: episodios tocados y obras leídas.
@@ -300,57 +295,9 @@ class _NexusProfileState extends State<NexusProfile> {
                 const SizedBox(height: NexusSpacing.xl),
                 const NexusSectionHeader(title: 'Configuración'),
                 const SizedBox(height: NexusSpacing.sm),
-                const _AppearanceSettings(),
+                const NexusAppearanceSettings(),
                 const SizedBox(height: NexusSpacing.lg),
-                _SettingsGroup(
-                  title: 'Anime',
-                  children: [
-                    _SettingsLink(
-                      icon: Icons.play_circle_outline_rounded,
-                      title: 'Reproducción',
-                      subtitle:
-                          'Reproducción automática, siguiente episodio, '
-                          'velocidad, historial y caché del catálogo',
-                      onTap: routes.settings,
-                    ),
-                  ],
-                ),
-                _SettingsGroup(
-                  title: 'Manga, descargas y datos',
-                  children: [
-                    _SettingsLink(
-                      icon: Icons.chrome_reader_mode_outlined,
-                      title: 'Lector',
-                      subtitle:
-                          'Dirección, modo, ajuste de imagen, zoom, '
-                          'página doble y gestos',
-                      onTap: () => _openSettings(context, 'lector'),
-                    ),
-                    _SettingsLink(
-                      icon: Icons.download_outlined,
-                      title: 'Descargas',
-                      subtitle: 'Ubicación, solo con Wi-Fi, hilos y velocidad',
-                      onTap: () => _openSettings(context, 'descargas'),
-                    ),
-                    _SettingsLink(
-                      icon: Icons.storage_rounded,
-                      title: 'Datos y almacenamiento',
-                      subtitle: 'Caché, historial, exportar y restaurar copias',
-                      onTap: () => _openSettings(context, ''),
-                    ),
-                  ],
-                ),
-                _SettingsGroup(
-                  title: 'Información',
-                  children: [
-                    _SettingsLink(
-                      icon: Icons.info_outline_rounded,
-                      title: 'Yoma ${HomeContentLayout.appVersion}',
-                      subtitle: 'Sobre Nexus, créditos y licencias',
-                      onTap: () => _about(context),
-                    ),
-                  ],
-                ),
+                const NexusSettingsIndex(),
               ],
             ),
           ),
@@ -367,39 +314,6 @@ class _NexusProfileState extends State<NexusProfile> {
         ? '${hours.round()} h'
         : '${hours.toStringAsFixed(1)} h';
   }
-
-  /// Los ajustes de YomaShi (lector, descargas, copias) son compartidos:
-  /// Nexus abre la misma pantalla, ya filtrada.
-  void _openSettings(BuildContext context, String query) => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ProfileScreen(settingsMode: true, initialSettingsQuery: query),
-      ),
-    ),
-  );
-
-  void _about(BuildContext context) => showAboutDialog(
-    context: context,
-    applicationName: 'Yoma',
-    applicationVersion: HomeContentLayout.appVersion,
-    applicationLegalese: 'YomaShi (manga) y YomaTV (anime) en una instalación.',
-    children: const [
-      SizedBox(height: 16),
-      Text(
-        'Nexus es la interfaz alternativa de Yoma: dos universos, Anime y '
-        'Manga, con su propia composición. Comparte con Original la '
-        'biblioteca, el progreso, las descargas y la cuenta de '
-        'MyAnimeList; puedes volver a Original cuando quieras desde '
-        'Configuración → Apariencia.',
-      ),
-      SizedBox(height: 12),
-      Text(
-        'Datos de anime de YomaTV y de manga de las fuentes que elijas. '
-        'Listas y progreso: MyAnimeList.',
-      ),
-    ],
-  );
 }
 
 class _AccountCard extends StatelessWidget {
@@ -813,144 +727,4 @@ class _SyncPanel extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Apariencia: interfaz, tema, densidad; lo que Nexus no permite cambiar
-/// se indica como tal.
-class _AppearanceSettings extends StatelessWidget {
-  const _AppearanceSettings();
-
-  @override
-  Widget build(BuildContext context) {
-    final preferences = context.watch<InterfacePreferences>();
-    final density = context.watch<DensityProvider>();
-    final text = Theme.of(context).textTheme;
-    return _SettingsGroup(
-      title: 'Apariencia',
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(NexusSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Estilo de interfaz', style: text.titleSmall),
-              const SizedBox(height: NexusSpacing.md),
-              const InterfaceStylePicker(),
-              const SizedBox(height: NexusSpacing.xl),
-              Text('Tema', style: text.titleSmall),
-              const SizedBox(height: NexusSpacing.sm),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final mode in NexusThemeMode.values)
-                    ChoiceChip(
-                      label: Text(mode.label),
-                      tooltip: mode.description,
-                      selected: preferences.nexusTheme == mode,
-                      onSelected: (_) =>
-                          unawaited(preferences.setNexusTheme(mode)),
-                    ),
-                  const ChoiceChip(
-                    label: Text('Claro · no disponible'),
-                    tooltip: 'Yoma no tiene tema claro',
-                    selected: false,
-                    onSelected: null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: NexusSpacing.lg),
-              Text('Densidad de contenido', style: text.titleSmall),
-              const SizedBox(height: NexusSpacing.sm),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final option in UiDensity.values)
-                    ChoiceChip(
-                      label: Text(
-                        option == UiDensity.compact ? 'Compacta' : 'Cómoda',
-                      ),
-                      selected: density.density == option,
-                      onSelected: (_) => unawaited(density.setDensity(option)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: NexusSpacing.lg),
-              Text(
-                'Colores de acento: en Nexus son fijos (violeta para anime, '
-                'ámbar para manga). El color elegido en Original se conserva '
-                'para Original.\n'
-                'Tamaño de texto y animaciones: siguen los ajustes de '
-                'Android (tamaño de fuente y «Quitar animaciones»).',
-                style: text.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-  const _SettingsGroup({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = NexusScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: NexusSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 4,
-              bottom: NexusSpacing.sm,
-              top: NexusSpacing.sm,
-            ),
-            child: Text(
-              title.toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
-          Material(
-            color: scope.palette.surface,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(NexusRadii.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsLink extends StatelessWidget {
-  final IconData icon;
-  final String title, subtitle;
-  final VoidCallback onTap;
-  const _SettingsLink({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    subtitle: Text(subtitle),
-    trailing: const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
-  );
 }

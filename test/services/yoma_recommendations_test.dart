@@ -391,6 +391,11 @@ void main() {
       expect((cached!['data']['episodes'] as List), hasLength(10));
       // No se repite el aviso.
       expect(await watch.check(), isEmpty);
+      // El último aviso queda guardado para el centro de avisos de Nexus.
+      final pending = await AnimeEpisodeWatch.pending(db);
+      expect(pending.single['slug'], 'uno');
+      expect(pending.single['latest'], '10');
+      expect(pending.single['added'], 2);
     });
 
     test('lo visto en la ficha no se avisa como nuevo', () async {

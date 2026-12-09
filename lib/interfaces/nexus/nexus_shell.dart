@@ -4,12 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/anime/data/anime_controller.dart';
-import '../../features/anime/native_anime_screen.dart';
 import '../../providers/density_provider.dart';
+import '../../providers/chapter_read_provider.dart';
 import '../../providers/download_queue_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../models/ui_density.dart';
-import '../../screens/home_screen.dart';
 import '../../screens/myanimelist_screen.dart';
 import '../../widgets/app_metrics.dart';
 import '../../widgets/mal_login_prompt.dart';
@@ -20,8 +19,11 @@ import 'design/nexus_components.dart';
 import 'design/nexus_theme.dart';
 import 'design/nexus_tokens.dart';
 import 'downloads/nexus_downloads.dart';
+import 'explore/nexus_explore.dart';
 import 'library/nexus_library.dart';
 import 'manga/nexus_manga_home.dart';
+import 'notices/nexus_notices.dart';
+import 'notices/nexus_notices_screen.dart';
 import 'nexus_routes.dart';
 import 'profile/nexus_profile.dart';
 
@@ -62,6 +64,47 @@ class NexusShellScope extends InheritedWidget {
       universe != old.universe || tab != old.tab;
 }
 
+/// Pinta [child] con el tema de [universe] aunque se abra desde un destino
+/// neutro (Descargas o Perfil): una ficha o el reproductor de anime siempre
+/// son violetas y el lector siempre ámbar.
+class NexusUniverseTheme extends StatelessWidget {
+  final NexusUniverse universe;
+  final Widget child;
+  const NexusUniverseTheme({
+    super.key,
+    required this.universe,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select<InterfacePreferences, NexusThemeMode>(
+      (p) => p.nexusTheme,
+    );
+    final density = context.select<DensityProvider, UiDensity>(
+      (p) => p.density,
+    );
+    final palette = NexusPalette.of(mode);
+    final accent = NexusColors.accentOf(universe);
+    final shell = NexusShellScope.maybeOf(context);
+    final theme =
+        shell?._theme(mode, density, accent) ??
+        buildNexusTheme(
+          accent,
+          palette,
+          density == UiDensity.comfortable
+              ? AppMetrics.comfortable
+              : AppMetrics.compact,
+        );
+    return NexusScope(
+      palette: palette,
+      accent: accent,
+      universe: universe,
+      child: Theme(data: theme, child: child),
+    );
+  }
+}
+
 /// Interfaz Nexus: barra inferior de cinco destinos y dos universos
 /// (Anime y Manga) con navegación propia. Cada universo y la zona compartida
 /// tienen su Navigator: al cambiar de universo se conservan la ficha
@@ -88,6 +131,12 @@ class NexusShellState extends State<NexusShell>
   );
   AnimeController? _anime;
 
+  /// Avisos locales (campana de la barra superior).
+  late final NexusNoticeCenter notices = NexusNoticeCenter(
+    downloads: context.read<DownloadQueueProvider>(),
+    reads: context.read<ChapterReadProvider>(),
+  );
+
   /// Controlador de YomaTV compartido con Original. Se crea al necesitarlo:
   /// quien abre Nexus en Manga no descarga el catálogo de anime.
   AnimeController get anime {
@@ -95,7 +144,10 @@ class NexusShellState extends State<NexusShell>
     final controller = _anime ??= widget.animeControllerOf();
     if (created) {
       // Se avisa tras el cuadro: el primer uso suele ocurrir durante build.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _updateAnimeActive());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _updateAnimeActive();
+        if (mounted) notices.attachAnime(controller);
+      });
     }
     return controller;
   }
@@ -119,6 +171,7 @@ class NexusShellState extends State<NexusShell>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      unawaited(notices.refresh());
       MalLoginPrompt.maybeShow(
         context,
         onLogin: () => Navigator.of(context).push(
@@ -136,6 +189,7 @@ class NexusShellState extends State<NexusShell>
     // El controlador de YomaTV es del administrador de interfaces: solo se
     // le dice que ya no está a la vista.
     _anime?.setActive(false);
+    notices.dispose();
     for (final observer in _depth) {
       observer.dispose();
     }
@@ -159,6 +213,7 @@ class NexusShellState extends State<NexusShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(notices.refresh());
     final anime = _anime;
     if (state != AppLifecycleState.resumed || anime == null) return;
     if (_animeVisible) {
@@ -208,6 +263,31 @@ class NexusShellState extends State<NexusShell>
     });
     if (before != _slot) _transition();
     _updateAnimeActive();
+  }
+
+  /// Abre el centro de avisos en el destino activo.
+  void showNotices() => unawaited(
+    _navigators[_slot].currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NexusNoticesScreen(center: notices),
+      ),
+    ),
+  );
+
+  /// Lleva a Inicio de [value] y, ya construido su Navigator, ejecuta
+  /// [action] con él (para abrir una ficha en su universo).
+  void openInUniverse(
+    NexusUniverse value,
+    void Function(NavigatorState navigator) action,
+  ) {
+    switchUniverse(value);
+    if (_tab.value != NexusTab.home) selectTab(NexusTab.home);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = _navigators[_slot].currentState;
+      if (!mounted || navigator == null) return;
+      navigator.popUntil((route) => route.isFirst);
+      action(navigator);
+    });
   }
 
   int get _activeDepth => _depth[_slot].pages.value;
@@ -446,22 +526,13 @@ class _NexusTabStackState extends State<_NexusTabStack> {
       : widget.tab.clamp(0, 2);
 
   Widget _page(BuildContext context, int index) {
-    final shell = NexusShellScope.of(context);
     if (widget.slot == 2) {
       return index == 0 ? const NexusDownloads() : const NexusProfile();
     }
     final anime = widget.universe == NexusUniverse.anime;
     return switch (index) {
       0 => anime ? const NexusAnimeHome() : const NexusMangaHome(),
-      1 =>
-        anime
-            ? Builder(
-                builder: (context) => AnimeCatalogView(
-                  app: shell.anime,
-                  detail: (slug) => NexusAnimeRoutes.of(context).detail(slug),
-                ),
-              )
-            : const HomeScreen(),
+      1 => anime ? const NexusAnimeExplore() : const NexusMangaExplore(),
       _ => NexusLibrary(universe: widget.universe!),
     };
   }
@@ -563,6 +634,10 @@ class _NexusTopBar extends StatelessWidget {
                       onChanged: shell.switchUniverse,
                     ),
                   ),
+                ),
+                NexusNoticeBell(
+                  center: shell.notices,
+                  onPressed: shell.showNotices,
                 ),
                 IconButton(
                   tooltip: anime
