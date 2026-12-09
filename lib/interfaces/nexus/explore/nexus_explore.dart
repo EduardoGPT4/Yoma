@@ -152,7 +152,7 @@ class _NexusAnimeExploreState extends State<NexusAnimeExplore> {
         _app.order,
         _app.seasonal,
       ),
-      nexusLibraryStamp(_app),
+      _app.libraryVersion,
     ),
     builder: (context) {
       final app = _app;

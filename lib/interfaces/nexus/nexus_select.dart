@@ -1,15 +1,14 @@
 import 'package:flutter/widgets.dart';
 
-import '../../features/anime/data/anime_controller.dart';
-import '../../features/anime/models/anime_models.dart';
-
 /// Escucha [listenable] pero solo reconstruye cuando cambia lo que devuelve
 /// [select] (comparado con `==`).
 ///
 /// El controlador de YomaTV avisa cada 2 s mientras hay descargas en curso.
 /// Las pantallas que no muestran descargas (Inicio, Explorar, Biblioteca,
 /// Perfil) no deben redibujarse enteras por eso: con un registro de los
-/// datos que usan solo se redibujan cuando esos datos cambian.
+/// datos que usan solo se redibujan cuando esos datos cambian. La
+/// biblioteca y el progreso entran por `libraryVersion` y `progressVersion`
+/// del controlador, que suben con cada cambio.
 class NexusSelect extends StatefulWidget {
   final Listenable listenable;
   final Object? Function() select;
@@ -59,40 +58,4 @@ class _NexusSelectState extends State<NexusSelect> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context);
-}
-
-/// Huella barata del progreso de reproducción: cambia cuando se guarda o se
-/// marca un episodio. Los mapas del controlador se modifican en el sitio,
-/// así que no basta con comparar su identidad.
-int nexusProgressStamp(AnimeController app) {
-  var hash = app.positions.length;
-  for (final row in app.positions.values) {
-    hash = Object.hash(
-      hash,
-      animeInt(row['updatedAt']),
-      row['watched'] == true,
-      animeInt(row['positionMs']),
-    );
-  }
-  return hash;
-}
-
-/// Huella barata de la biblioteca de anime (guardado, favorito, estado,
-/// puntuación y notas).
-int nexusLibraryStamp(AnimeController app) {
-  var hash = app.saved.length;
-  for (final entry in app.saved.entries) {
-    final row = entry.value;
-    hash = Object.hash(
-      hash,
-      entry.key,
-      row['saved'],
-      row['favorite'],
-      row['status'],
-      row['score'],
-      row['notes'],
-      animeInt(row['updatedAt']),
-    );
-  }
-  return hash;
 }

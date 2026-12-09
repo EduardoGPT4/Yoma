@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yomashi/data/app_database.dart';
 import 'package:yomashi/data/library_store.dart';
 import 'package:yomashi/features/anime/data/anime_controller.dart';
+import 'package:yomashi/features/anime/models/anime_models.dart';
 import 'package:yomashi/design/yoma_theme.dart';
 import 'package:yomashi/home/yoma_shell.dart';
 import 'package:yomashi/interfaces/interface_host.dart';
@@ -399,6 +400,53 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Biblioteca refleja la ficha guardada aunque solo cambien sus datos',
+    (tester) async {
+      _phone(tester, const Size(390, 844));
+      final harness = await _start(tester, source: _CatalogSource());
+      await tester.tap(_nav('Biblioteca'));
+      await _settle(tester);
+      expect(find.text('Mi anime'), findsOneWidget);
+
+      final anime = harness.anime;
+      final library = anime.libraryVersion;
+      await tester.runAsync(
+        () => anime.updateLibrary(
+          AnimeTitle.fromJson(_CatalogSource.title('cielo', 'Cielo de prueba')),
+          savedValue: true,
+        ),
+      );
+      await _settle(tester);
+      expect(anime.libraryVersion, greaterThan(library));
+      expect(find.text('Cielo de prueba'), findsOneWidget);
+
+      // Como al descargar un episodio: solo cambian los datos de la ficha.
+      await tester.runAsync(
+        () => anime.updateLibrary(
+          AnimeTitle.fromJson(_CatalogSource.title('cielo', 'Cielo renovado')),
+          savedValue: true,
+        ),
+      );
+      await _settle(tester);
+      expect(find.text('Cielo renovado'), findsOneWidget);
+      expect(find.text('Cielo de prueba'), findsNothing);
+
+      // El progreso guardado también sube su contador.
+      final progress = anime.progressVersion;
+      await tester.runAsync(
+        () => anime.progress(
+          AnimeTitle.fromJson(_CatalogSource.title('cielo', 'Cielo renovado')),
+          AnimeEpisode.fromJson({'id': 1, 'slug': 'cielo', 'number': '1'}),
+          30000,
+          1440000,
+        ),
+      );
+      expect(anime.progressVersion, greaterThan(progress));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Configuración de Nexus guarda los ajustes compartidos', (
     tester,

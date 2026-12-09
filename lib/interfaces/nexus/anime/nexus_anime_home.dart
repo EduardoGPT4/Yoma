@@ -58,14 +58,16 @@ class _NexusAnimeHomeState extends State<NexusAnimeHome> {
         app.front,
         app.error,
         app.loading,
-        nexusProgressStamp(app),
-        nexusLibraryStamp(app),
+        app.progressVersion,
+        app.libraryVersion,
         app.schedule,
         app.scheduleLoading,
         app.malWatching,
         app.malPlanned,
         app.malShelfLoading,
         app.malShelfError,
+        // «Hoy» cambia a medianoche aunque no cambie el horario.
+        DateTime.now().weekday,
       ),
       builder: (context) => _content(context, app),
     );

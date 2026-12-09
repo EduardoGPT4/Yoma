@@ -155,8 +155,8 @@ class _NexusProfileState extends State<NexusProfile> {
     return NexusSelect(
       listenable: anime,
       select: () => (
-        nexusProgressStamp(anime),
-        nexusLibraryStamp(anime),
+        anime.progressVersion,
+        anime.libraryVersion,
         anime.malWatching,
         anime.malPlanned,
         anime.malShelfSavedAt,

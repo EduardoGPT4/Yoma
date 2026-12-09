@@ -186,6 +186,15 @@ class AnimeController extends ChangeNotifier {
   AnimePage? catalog, front;
   final List<AnimeTitle> catalogItems = [];
   final Map<String, Map<String, dynamic>> saved = {}, positions = {};
+
+  /// Suben cada vez que cambia [saved] o [positions]. Nexus los compara
+  /// para saber si redibujar sin recorrer los mapas en cada aviso (el
+  /// progreso de las descargas avisa cada 2 s).
+  int libraryVersion = 0, progressVersion = 0;
+
+  /// Sube tras cada intento de envío a MAL: los pendientes pueden haber
+  /// cambiado aunque no cambie [malError].
+  int malSyncVersion = 0;
   final Map<String, AnimeDetail> details = {};
 
   /// Animes similares ya buscados en esta sesión, por slug (ver
@@ -228,11 +237,13 @@ class AnimeController extends ChangeNotifier {
       for (final row in rows) {
         saved['${row['slug']}'] = row;
       }
+      libraryVersion++;
       final history = await store.progress();
       for (final row in history) {
         final ep = AnimeEpisode.fromJson(animeMap(row['episode']));
         positions[ep.key] = row;
       }
+      progressVersion++;
       settings = await store.settings();
       final nav = await store.navigation();
       query = '${nav['query'] ?? ''}';
@@ -293,6 +304,7 @@ class AnimeController extends ChangeNotifier {
       final ep = AnimeEpisode.fromJson(animeMap(row['episode']));
       positions[ep.key] = row;
     }
+    progressVersion++;
     changed();
   }
 
@@ -682,6 +694,7 @@ class AnimeController extends ChangeNotifier {
       notes: '${item['notes']}',
     );
     saved[anime.slug] = item;
+    libraryVersion++;
     changed();
     _scheduleAccountSync();
     if (item['status'] == 'watching' && old['status'] != 'watching') {
@@ -714,6 +727,7 @@ class AnimeController extends ChangeNotifier {
       durationMs: duration,
       watched: watched,
     );
+    progressVersion++;
     if (watched != null ||
         oldPosition == null ||
         animeInt(oldPosition['positionMs']) == 0) {
@@ -768,6 +782,7 @@ class AnimeController extends ChangeNotifier {
     } catch (error) {
       malError = '$_malUnsent $error';
     }
+    malSyncVersion++;
     changed();
   }
 

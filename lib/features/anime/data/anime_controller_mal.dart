@@ -146,7 +146,10 @@ extension AnimeControllerMal on AnimeController {
     for (final row in rows) {
       positions[AnimeEpisode.fromJson(animeMap(row['episode'])).key] = row;
     }
-    if (rows.isNotEmpty) changed();
+    if (rows.isNotEmpty) {
+      progressVersion++;
+      changed();
+    }
     return rows.length;
   }
 

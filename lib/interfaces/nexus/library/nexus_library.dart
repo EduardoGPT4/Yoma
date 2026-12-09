@@ -134,7 +134,9 @@ class _AnimeLibraryState extends State<_AnimeLibrary> {
 
   /// Envíos a MAL de cada anime: vinculado y al día, pendiente o con error.
   Future<void> _loadSync(AnimeController app, List<String> slugs) async {
-    final key = '${slugs.join('|')}:${app.malError}';
+    // Tras cada envío a MAL los pendientes cambian aunque no cambie el
+    // error: el contador de envíos fuerza a volver a mirarlos.
+    final key = '${slugs.join('|')}:${app.malError}:${app.malSyncVersion}';
     if (key == _syncFor) return;
     _syncFor = key;
     final result = <String, NexusSyncBadge>{};
@@ -177,8 +179,12 @@ class _AnimeLibraryState extends State<_AnimeLibrary> {
     final app = NexusShellScope.of(context).anime;
     return NexusSelect(
       listenable: app,
-      select: () =>
-          (nexusProgressStamp(app), nexusLibraryStamp(app), app.malStatus),
+      select: () => (
+        app.progressVersion,
+        app.libraryVersion,
+        app.malStatus,
+        app.malSyncVersion,
+      ),
       builder: (context) {
         final watched = <String, int>{};
         final recent = <String, int>{};
