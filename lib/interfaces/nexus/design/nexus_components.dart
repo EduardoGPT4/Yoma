@@ -37,7 +37,7 @@ class NexusScope extends InheritedWidget {
       universe != old.universe;
 }
 
-/// Selector permanente ▶ Anime | ▤ Manga. El indicador se desliza y toma el
+/// Selector permanente ▤ Manga | ▶ Anime. El indicador se desliza y toma el
 /// color del universo de destino.
 class NexusUniverseSwitch extends StatelessWidget {
   final NexusUniverse value;
@@ -111,7 +111,7 @@ class NexusUniverseSwitch extends StatelessWidget {
                 child: AnimatedAlign(
                   duration: duration,
                   curve: NexusMotion.curve,
-                  alignment: value == NexusUniverse.anime
+                  alignment: value == NexusUniverse.manga
                       ? Alignment.centerLeft
                       : Alignment.centerRight,
                   child: FractionallySizedBox(
@@ -129,14 +129,14 @@ class NexusUniverseSwitch extends StatelessWidget {
               Row(
                 children: [
                   option(
-                    NexusUniverse.anime,
-                    Icons.play_arrow_rounded,
-                    'Anime',
-                  ),
-                  option(
                     NexusUniverse.manga,
                     Icons.view_agenda_outlined,
                     'Manga',
+                  ),
+                  option(
+                    NexusUniverse.anime,
+                    Icons.play_arrow_rounded,
+                    'Anime',
                   ),
                 ],
               ),

@@ -19,6 +19,7 @@ import '../design/nexus_components.dart';
 import '../design/nexus_tokens.dart';
 import '../manga/nexus_manga_home.dart' show nexusIsAdult;
 import '../nexus_routes.dart';
+import '../nexus_select.dart';
 import '../nexus_shell.dart';
 
 /// Envío a MyAnimeList de una obra, para el indicador de cada tarjeta.
@@ -174,9 +175,11 @@ class _AnimeLibraryState extends State<_AnimeLibrary> {
   @override
   Widget build(BuildContext context) {
     final app = NexusShellScope.of(context).anime;
-    return ListenableBuilder(
+    return NexusSelect(
       listenable: app,
-      builder: (context, _) {
+      select: () =>
+          (nexusProgressStamp(app), nexusLibraryStamp(app), app.malStatus),
+      builder: (context) {
         final watched = <String, int>{};
         final recent = <String, int>{};
         for (final row in app.positions.values) {

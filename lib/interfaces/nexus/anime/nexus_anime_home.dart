@@ -10,6 +10,7 @@ import '../../../utils/time_format.dart';
 import '../design/nexus_components.dart';
 import '../design/nexus_tokens.dart';
 import '../nexus_routes.dart';
+import '../nexus_select.dart';
 import '../nexus_shell.dart';
 
 /// Inicio del universo Anime: composición cinematográfica con un destacado
@@ -49,9 +50,24 @@ class _NexusAnimeHomeState extends State<NexusAnimeHome> {
   @override
   Widget build(BuildContext context) {
     final app = NexusShellScope.of(context).anime;
-    return ListenableBuilder(
+    // Solo lo que muestra Inicio: el progreso de las descargas (que avisa
+    // cada 2 s) no la redibuja.
+    return NexusSelect(
       listenable: app,
-      builder: (context, _) => _content(context, app),
+      select: () => (
+        app.front,
+        app.error,
+        app.loading,
+        nexusProgressStamp(app),
+        nexusLibraryStamp(app),
+        app.schedule,
+        app.scheduleLoading,
+        app.malWatching,
+        app.malPlanned,
+        app.malShelfLoading,
+        app.malShelfError,
+      ),
+      builder: (context) => _content(context, app),
     );
   }
 

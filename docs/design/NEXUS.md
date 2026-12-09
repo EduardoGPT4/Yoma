@@ -16,7 +16,7 @@ Cambiar de interfaz no cierra la sesión de MAL, no corta descargas (las de anim
 | `lib/interfaces/interface_host.dart` | Dibuja Original (`YomaShell`) o Nexus (`NexusShell`) y guarda el controlador de YomaTV compartido. |
 | `lib/interfaces/interface_style_picker.dart` | Las tarjetas del selector, que se usan en las dos interfaces. |
 | `lib/interfaces/nexus/design/` | Tokens (`nexus_tokens.dart`), tema (`nexus_theme.dart`) y componentes (`nexus_components.dart`). |
-| `lib/interfaces/nexus/nexus_shell.dart` | Barra superior con el conmutador ▶ Anime / ▤ Manga, barra inferior de cinco destinos y un Navigator por universo. |
+| `lib/interfaces/nexus/nexus_shell.dart` | Barra superior con el conmutador ▤ Manga / ▶ Anime, barra inferior de cinco destinos y un Navigator por universo. |
 | `lib/interfaces/nexus/nexus_routes.dart` | Cómo abre Nexus sus fichas y, de Original, el reproductor, el lector y algunas pantallas de ajustes. |
 | `lib/interfaces/nexus/anime/`, `manga/` | Inicio y ficha de cada universo. La ficha de manga comparte su lógica con Original (`lib/screens/manga_detail_logic.dart`). |
 | `lib/interfaces/nexus/explore/` | Explorar de cada universo, con historial de búsqueda (`nexus_search_history.dart`). |
@@ -32,7 +32,7 @@ Para añadir otra interfaz basta un valor nuevo en `InterfaceStyle`, su tarjeta 
 - **Temas:** Oscuro (grafito, `#101014`) y AMOLED (negro puro). El tema claro aparece como «no disponible»: Yoma no tiene tema claro.
 - **Movimiento:** 150, 220 y 300 ms. Con «Reducir movimiento» del sistema, las transiciones se acortan y los esqueletos de carga dejan de latir.
 - **Accesibilidad:** objetivos táctiles de 48 px y etiquetas semánticas, comprobados con las guías de Flutter (`androidTapTargetGuideline` y `labeledTapTargetGuideline`) en Inicio, Explorar, Descargas y Perfil. El diseño está probado a 360 px con el texto al 200 %, en un teléfono de 320 × 640 y en una tablet en horizontal (1280 × 800).
-- **Rendimiento:** episodios, capítulos y resultados se construyen bajo demanda (`SliverList.builder` y `SliverGrid`). Las portadas pasan por la caché de miniaturas. Cada universo conserva su Navigator, y solo se construye la interfaz activa: Original no carga nada de Nexus.
+- **Rendimiento:** episodios, capítulos y resultados se construyen bajo demanda (`SliverList.builder` y `SliverGrid`). Las portadas pasan por la caché de miniaturas. Cada universo conserva su Navigator, y solo se construye la interfaz activa: Original no carga nada de Nexus. El controlador de YomaTV avisa cada 2 s mientras hay descargas; Inicio, Explorar, Biblioteca y Perfil lo escuchan con `NexusSelect` (`nexus_select.dart`) y solo se redibujan cuando cambian los datos que muestran.
 - **Reproductor y lector:** son los de Original, con el mismo motor y controles. Toman el color del universo (violeta y ámbar) aunque se abran desde Descargas o Perfil, gracias a `NexusUniverseTheme`. Mientras están abiertos, la barra inferior se oculta.
 
 ## Qué hace cada sección

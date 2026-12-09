@@ -20,6 +20,7 @@ import '../design/nexus_components.dart';
 import '../design/nexus_tokens.dart';
 import '../manga/nexus_manga_home.dart' show nexusIsAdult;
 import '../nexus_routes.dart';
+import '../nexus_select.dart';
 import '../nexus_shell.dart';
 import '../settings/nexus_settings.dart';
 import '../../../models/library_entry.dart';
@@ -151,9 +152,18 @@ class _NexusProfileState extends State<NexusProfile> {
   @override
   Widget build(BuildContext context) {
     final anime = NexusShellScope.of(context).anime;
-    return ListenableBuilder(
+    return NexusSelect(
       listenable: anime,
-      builder: (context, _) => _content(context, anime),
+      select: () => (
+        nexusProgressStamp(anime),
+        nexusLibraryStamp(anime),
+        anime.malWatching,
+        anime.malPlanned,
+        anime.malShelfSavedAt,
+        anime.malShelfLoading,
+        anime.malStatus,
+      ),
+      builder: (context) => _content(context, anime),
     );
   }
 

@@ -246,6 +246,16 @@ void main() {
     await _settle(tester);
     expect(find.text('Mi anime'), findsOneWidget);
 
+    // Manga va a la izquierda y Anime a la derecha.
+    Finder inSwitch(String text) => find.descendant(
+      of: find.byType(NexusUniverseSwitch),
+      matching: find.text(text),
+    );
+    expect(
+      tester.getCenter(inSwitch('Manga')).dx,
+      lessThan(tester.getCenter(inSwitch('Anime')).dx),
+    );
+
     // El conmutador cambia de universo y conserva la sección.
     await tester.tap(
       find.descendant(

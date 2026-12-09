@@ -417,7 +417,7 @@ class NexusShellState extends State<NexusShell>
   }
 
   /// Anime entra como un plano de cine (aparece y se asienta); Manga como
-  /// una página que llega desde el borde.
+  /// una página que llega desde el borde izquierdo, su lado en el selector.
   /// La estructura no cambia al activarse: el Navigator conserva su estado.
   Widget _entering(NexusUniverse? universe, Widget child, bool active) =>
       AnimatedBuilder(
@@ -426,7 +426,7 @@ class NexusShellState extends State<NexusShell>
         builder: (context, child) {
           final t = active ? NexusMotion.curve.transform(_enter.value) : 1.0;
           final Offset offset = universe == NexusUniverse.manga
-              ? Offset(24 * (1 - t), 0)
+              ? Offset(-24 * (1 - t), 0)
               : Offset(0, 8 * (1 - t));
           return Opacity(
             opacity: .35 + .65 * t,

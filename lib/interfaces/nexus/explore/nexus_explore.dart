@@ -17,6 +17,7 @@ import '../../../utils/title_sanitizer.dart';
 import '../design/nexus_components.dart';
 import '../design/nexus_tokens.dart';
 import '../nexus_routes.dart';
+import '../nexus_select.dart';
 import '../nexus_shell.dart';
 import 'nexus_search_history.dart';
 
@@ -131,9 +132,29 @@ class _NexusAnimeExploreState extends State<NexusAnimeExplore> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => NexusSelect(
     listenable: _app,
-    builder: (context, _) {
+    // El catálogo se amplía en el sitio: cuenta su longitud.
+    select: () => (
+      _app.front,
+      _app.catalog,
+      _app.catalogItems.length,
+      _app.error,
+      _app.loading,
+      _app.searching,
+      _app.loadingMore,
+      (
+        _app.query,
+        _app.category,
+        _app.season,
+        _app.year,
+        _app.genre,
+        _app.order,
+        _app.seasonal,
+      ),
+      nexusLibraryStamp(_app),
+    ),
+    builder: (context) {
       final app = _app;
       final routes = NexusAnimeRoutes.of(context);
       final chips = <Widget>[
