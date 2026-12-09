@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yomashi/main.dart' as app;
 import 'package:yomashi/data/library_store.dart';
 import 'package:yomashi/data/download_storage.dart';
+import 'package:yomashi/interfaces/interface_preferences.dart';
 import 'package:yomashi/models/automation_settings.dart';
 import 'package:yomashi/models/chapter.dart';
 import 'package:yomashi/models/online_manga.dart';
@@ -118,6 +119,9 @@ void main() {
         library = LibraryProvider(),
         settings = ReaderSettingsProvider(),
         reads = ChapterReadProvider();
+    // La app siempre lo provee: Ajustes → Apariencia muestra el selector de
+    // interfaz (Original o Nexus).
+    final interface = await InterfacePreferences.restore();
     Future<void> until(
       FutureOr<bool> Function() predicate, {
       int seconds = 50,
@@ -143,6 +147,7 @@ void main() {
         ChangeNotifierProvider.value(value: favorites),
         ChangeNotifierProvider.value(value: density),
         ChangeNotifierProvider.value(value: profile),
+        ChangeNotifierProvider.value(value: interface),
       ],
       child: MaterialApp(home: child),
     );
