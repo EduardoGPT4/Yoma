@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appBuildName;
 
 import 'app_metrics.dart';
 
 class HomeContentLayout {
-  static const String appVersion = '2.8.3';
+  /// Versión de la app: la de `version:` en pubspec.yaml, que Flutter
+  /// incrusta al compilar. Así no se desfasa al publicar.
+  static const String appVersion = appBuildName ?? 'sin versión';
 
   static EdgeInsets paddingOf(BuildContext context) =>
       AppMetrics.of(context).pagePadding;
